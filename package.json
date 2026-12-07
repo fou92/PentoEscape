@@ -9,7 +9,14 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p server",
     "types": "wrangler types server/worker-configuration.d.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply pento-escape --local",
+    "db:migrate:remote": "wrangler d1 migrations apply pento-escape --remote",
+    "rooms:generate": "node server/scripts/generateRooms.ts",
+    "rooms:load:local": "wrangler d1 execute pento-escape --local --file server/.generated/rooms.sql",
+    "rooms:load:remote": "wrangler d1 execute pento-escape --remote --file server/.generated/rooms.sql",
+    "rooms:verify:local": "node server/scripts/verifyRooms.ts --local",
+    "rooms:verify:remote": "node server/scripts/verifyRooms.ts --remote"
   },
   "dependencies": {
     "react": "^19.3.1",

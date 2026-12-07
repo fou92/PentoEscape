@@ -1,9 +1,9 @@
-// Worker의 진입점. 지금은 뼈대라서 모든 요청에 404를 돌려준다.
+// Worker의 진입점. /api/* 요청만 여기로 온다(나머지는 정적 파일이 바로 답한다. wrangler.jsonc 참고).
+
+import { handle } from "./handler.ts";
+
 export default {
-  async fetch(_request: Request, _env: Env): Promise<Response> {
-    return Response.json(
-      { error: { code: "NOT_FOUND", message: "없는 경로입니다." } },
-      { status: 404 },
-    );
+  fetch(request: Request, env: Env): Promise<Response> {
+    return handle(request, env);
   },
 };

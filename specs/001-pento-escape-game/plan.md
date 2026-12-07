@@ -119,6 +119,7 @@ server/
 ├── src/
 │   ├── index.ts             # Worker 시작점: export default { fetch }
 │   ├── handler.ts           # handle(request, env): 경로 분기, 본문 크기 제한, 오류 처리
+│   ├── http.ts              # JSON 응답과 오류 응답 만들기 (구현 중 추가)
 │   ├── validate.ts          # 요청 본문 검증
 │   ├── rooms.ts             # 이 플레이어에게 줄 방 고르기
 │   ├── stats.ts             # 내 기록 질의 (한국 시간의 오늘 계산 포함)
@@ -139,12 +140,14 @@ client/
 ├── index.html
 ├── src/
 │   ├── main.tsx
-│   ├── App.tsx              # 화면 전체와 판의 진행 (useReducer)
+│   ├── App.tsx              # 서버와 주고받기: 판 발급, 결과 제출, 내 기록
 │   ├── game/
 │   │   ├── reducer.ts       # 입력 → 상태 (규칙 모듈 호출)
 │   │   ├── fixtureRoom.ts   # 준비된 방 하나 (US1 확인과 테스트용)
 │   │   └── input.ts         # 키보드, 마우스, 터치 입력을 동작으로 바꾸기
 │   ├── components/
+│   │   ├── Game.tsx         # 판 하나의 화면과 진행 (useReducer). 판마다 새로 만든다 (구현 중 추가)
+│   │   ├── Notice.tsx       # 판이 없을 때의 안내: 받는 중, 연결 실패, 새로 고침 (구현 중 추가)
 │   │   ├── Board.tsx        # SVG 방: 벽, 블록, 출구, 캐릭터, 미리보기, 광선
 │   │   ├── Hand.tsx         # 손패 3개
 │   │   ├── Hud.tsx          # 놓은 조각 수, 내 기록, 새 판

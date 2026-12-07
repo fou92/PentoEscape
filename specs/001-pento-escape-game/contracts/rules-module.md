@@ -67,9 +67,9 @@
 
 | 함수 | 하는 일 |
 |---|---|
-| `generateRoom(seed, options)` | 시드에서 방을 만든다. 조건(출구와 시작 위치)을 못 맞추면 `null` |
+| `generateRoom(seed, options)` | 시드에서 방을 만든다. 조건(출구와 시작 위치)을 못 맞추거나 조각 없이 탈출되는 방이면 `null` |
 | `solve(room, seed, options)` | 빔 탐색으로 풀이(놓기 기록)를 찾는다. 못 찾으면 `null` |
-| `shapeHash(room)` | 방 모양을 나타내는 문자열 |
+| `shapeHash(room)` | 방 모양을 나타내는 문자열. 크기, 벽, 출구, 시작 칸, 레이저를 그대로 이어 붙인 값이라 모양이 다르면 반드시 다르다 |
 
 - `options`에는 레이저를 넣을지(`generateRoom`), 빔 폭과 최대 깊이(`solve`)가 들어간다.
 - `solve`가 돌려준 풀이는 `replay`로 재생하면 반드시 `"escaped"`여야 한다. 방을 풀에 넣기 전에 이

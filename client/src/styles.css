@@ -32,6 +32,8 @@ body {
   font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
   /* 휴대폰에서 화면이 당겨지거나 튕기지 않게 한다. */
   overscroll-behavior: none;
+  /* 한글은 낱말 단위로만 줄을 바꾼다("3개"가 "3"과 "개"로 갈리지 않게). */
+  word-break: keep-all;
   -webkit-user-select: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -57,12 +59,27 @@ body {
   gap: 12px;
 }
 
+.hud-main {
+  flex: 1;
+  min-width: 0;
+}
+
 .hud-title {
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: -0.01em;
-  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 내 기록 한 줄 */
+.hud-stats {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -292,8 +309,49 @@ button:focus-visible {
 }
 
 .overlay-card p {
-  margin: 0 0 16px;
+  margin: 0 0 6px;
   color: var(--text-dim);
+}
+
+/* 결과 저장 상태 */
+.overlay-save {
+  min-height: 1.4em;
+  font-size: 0.85rem;
+}
+
+.overlay-card .overlay-save-failed {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.overlay-stats {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.overlay-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* 판이 없을 때(받는 중, 연결 실패) 방 자리에 보여 주는 안내 */
+.notice {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.notice h2 {
+  font-size: 1.15rem;
+}
+
+.app-idle {
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "hud" "stage";
 }
 
 .overlay-escaped {
@@ -443,6 +501,40 @@ button:focus-visible {
       "stage status"
       "stage hand"
       "stage controls";
+  }
+
+  .app-idle {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "stage hud"
+      "stage .";
+  }
+
+  /* 오른쪽 칸이 좁으므로 내 기록을 제목 아래에 한 줄 전체로 둔다. */
+  .hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "title count button"
+      "stats stats stats";
+    gap: 4px 12px;
+  }
+
+  .hud-main {
+    display: contents;
+  }
+
+  .hud-title {
+    grid-area: title;
+  }
+
+  .hud-stats {
+    grid-area: stats;
+    margin: 0;
+  }
+
+  .overlay-card {
+    padding: 14px 18px;
   }
 
   .status {
