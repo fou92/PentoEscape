@@ -1,0 +1,20 @@
+{
+  // 화면(client)과 규칙 모듈(shared)의 타입 검사. 서버는 server/tsconfig.json이 따로 맡는다.
+  // (Workers 런타임 형과 브라우저 DOM 형은 Request, Response 같은 이름이 겹쳐 한 설정에 함께 둘 수 없다.)
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "noUncheckedIndexedAccess": false,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["shared", "client"]
+}

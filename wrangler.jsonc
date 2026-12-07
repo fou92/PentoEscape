@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pento-escape",
+  "main": "server/src/index.ts",
+  "compatibility_date": "2026-12-07",
+  // 화면(정적 파일)과 API를 Worker 하나가 같은 주소에서 내보낸다.
+  "assets": {
+    "directory": "./client/dist",
+    "not_found_handling": "single-page-application",
+    // /api/* 요청만 Worker 코드로 보낸다. 나머지는 정적 파일이 바로 답한다.
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pento-escape",
+      "migrations_dir": "server/migrations"
+    }
+  ]
+}

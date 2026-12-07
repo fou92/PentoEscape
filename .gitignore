@@ -1,0 +1,9 @@
+node_modules/
+client/dist/
+.wrangler/
+server/.generated/
+.dev.vars
+.env*
+*.log
+.DS_Store
+Thumbs.db

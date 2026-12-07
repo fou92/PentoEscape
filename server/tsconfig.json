@@ -1,0 +1,17 @@
+{
+  // 서버(Worker)와 규칙 모듈(shared)의 타입 검사. DOM 형 대신 Workers 런타임 형을 쓴다.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src", "tests", "scripts", "worker-configuration.d.ts", "../shared/src"]
+}
