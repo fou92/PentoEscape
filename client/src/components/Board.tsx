@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { orientation } from "../../../shared/src/pieces.ts";
 import { landing } from "../../../shared/src/placement.ts";
-import type { Cell } from "../../../shared/src/types.ts";
+import type { Cell, FailReason } from "../../../shared/src/types.ts";
 import { columnFromX } from "../game/input.ts";
 import { currentPlacement } from "../game/reducer.ts";
 import type { GameState } from "../game/reducer.ts";
@@ -15,6 +15,8 @@ const STEP_MS = 70;
 
 type Props = {
   game: GameState;
+  /** 지금 자리에 놓으면 판이 실패로 끝나는 경우 그 이유. */
+  fail: FailReason | null;
   /** 포인터가 가리키는 열이 정해졌다. force는 같은 열이어도 다시 맞춘다(터치). */
   onPointColumn: (column: number, force: boolean) => void;
   onDrop: () => void;
@@ -50,7 +52,7 @@ function CellRect({ x, y, className, fill }: { x: number; y: number; className: 
   return <rect className={className} x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} rx={0.12} fill={fill} />;
 }
 
-export function Board({ game, onPointColumn, onDrop }: Props) {
+export function Board({ game, fail, onPointColumn, onDrop }: Props) {
   const { room, run } = game;
   const svgRef = useRef<SVGSVGElement>(null);
   const playing = run.status === "playing";
@@ -101,7 +103,9 @@ export function Board({ game, onPointColumn, onDrop }: Props) {
   }
 
   const color = pieceColor(type);
-  const warn = preview?.coversExit ?? false;
+  // 놓으면 실패하는 자리는 미리보기를 경고 색으로 그린다. 출구를 덮는 경우에는 출구에도 표시한다.
+  const warn = preview !== null && fail !== null;
+  const exitWarn = preview?.coversExit ?? false;
   const guideBottom = preview ? Math.max(...preview.cells.map((c) => c.y)) + 1 : 0;
 
   return (
@@ -158,7 +162,7 @@ export function Board({ game, onPointColumn, onDrop }: Props) {
         ))}
 
         {/* 출구 */}
-        <g className={warn ? "exit exit-warn" : "exit"} transform={`translate(${room.exit.x} ${room.exit.y})`}>
+        <g className={exitWarn ? "exit exit-warn" : "exit"} transform={`translate(${room.exit.x} ${room.exit.y})`}>
           <rect x={0.08} y={0.08} width={0.84} height={0.84} rx={0.14} />
           <text x={0.5} y={0.53}>
             출구
@@ -178,7 +182,7 @@ export function Board({ game, onPointColumn, onDrop }: Props) {
             y={c.y}
           />
         ))}
-        {warn && (
+        {exitWarn && (
           <g className="exit-alert" transform={`translate(${room.exit.x} ${room.exit.y})`}>
             <circle cx={0.5} cy={0.5} r={0.3} />
             <text x={0.5} y={0.53}>

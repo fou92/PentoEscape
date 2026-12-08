@@ -171,9 +171,30 @@ namespace, 생성자 매개변수 속성은 쓰지 않는다([research.md](./res
 - [X] T061 [US3] `client/src/App.tsx`와 `client/src/game/reducer.ts`: 판을 발급받을 때와 조각을 놓을 때마다 `pento.currentRun`을 저장한다. 접속했을 때 저장된 판이 있으면 서버에 묻지 않고 놓기 기록을 재생해 이어 간다(US3-1, FR-020). 판이 끝나거나 새 판을 시작하면 지운다. 판을 시작한 뒤에는 서버 호출 없이 끝까지 진행된다(US3-3, FR-021)
 - [X] T062 [US3] `client/src/App.tsx`와 `client/src/components/ResultOverlay.tsx`: 결과 제출에 실패하면 `pento.pendingResult`에 남기고 실패 안내와 다시 보내기 버튼을 보여 준다(Edge Case). 다음에 접속했을 때 남아 있으면 자동으로 한 번 다시 보낸다. 저장에 성공하거나 `409`, `404`, `422`를 받으면 지운다. 제출하지 못한 상태에서도 새 판을 시작할 수 있다
 - [X] T063 [P] [US3] `client/src/components/Guide.tsx`: `pento.guideSeen`이 없으면 첫 판에서 조작(마우스로 위치 지정, A·D 한 칸 이동, W·Q 회전, Space 드롭, 손패 선택)과 목표(캐릭터를 출구로)를 안내하고, 닫으면 `pento.guideSeen`을 남긴다(US3-4, FR-022). 터치 기기에서는 터치 조작으로 안내한다
-- [ ] T064 [US3] 브라우저에서 User Story 3의 인수 시나리오 1~4와 [quickstart.md](./quickstart.md)의 V9, V10, V11을 확인하고(SC-008), 배포한 뒤 배포 주소에서도 V9를 확인한다. 결과를 `docs/devlog.md`에 적는다
+- [X] T064 [US3] 브라우저에서 User Story 3의 인수 시나리오 1~4와 [quickstart.md](./quickstart.md)의 V9, V10, V11을 확인하고(SC-008), 배포한 뒤 배포 주소에서도 V9를 확인한다. 결과를 `docs/devlog.md`에 적는다
 
 **Checkpoint**: 탭을 닫았다 열어도 판이 이어지고, 끊긴 상태에서 탈출한 판도 나중에 저장된다.
+
+---
+
+## Phase 6.5: 추가 요구 - 길 막힘 실패와 휠 회전 (2026-12-08)
+
+**Goal**: 출구로 가는 길이 완전히 막힌 판을 실패로 끝내고, 마우스 휠로 조각을 회전한다. 개발자가 플레이해
+보고 요청한 변경이다. [spec.md](./spec.md)의 규칙(회전, 실패 조건), US1 시나리오 19~21, Edge Cases,
+FR-007, FR-009를 먼저 고쳤다.
+
+**Independent Test**: 조각으로 캐릭터나 출구를 둘러싸 실패 화면이 나오는지, 그 자리에 가져갔을 때 경고가
+나오는지, 휠 한 칸에 조각이 90도 도는지 확인한다. 방 풀의 저장된 풀이가 모두 그대로 탈출되는지 다시
+확인한다.
+
+- [X] T086 [P] `shared/tests/character.test.ts`와 `shared/tests/run.test.ts`: `exitConnected`(이어져 있음, 벽으로 갈림, 블록으로 갈림, 대각선으로만 닿는 칸은 이어진 것이 아님), 놓기로 캐릭터를 가두면 `failed`/`path-blocked`(US1-21), 출구를 덮으면 여전히 `exit-covered`, 길이 좁아졌을 뿐이면 `playing`, `failureAfter`가 `applyPlacement`의 `failReason`과 같음(US1-20), 무작위로 진행한 판(시드 1~300)에서 길이 막힌 뒤에는 어떤 놓기로도 탈출하지 못함
+- [X] T087 `shared/src/character.ts`에 `exitConnected(room, blocks, from)`를, `shared/src/run.ts`의 `settle`에 길 막힘 판정을, `failureAfter`를 구현한다. `shared/src/types.ts`의 `FailReason`에 `"path-blocked"`를 더한다. 판정 순서와 `RULES_VERSION`을 올리지 않는 이유는 [contracts/rules-module.md](./contracts/rules-module.md)에 있다
+- [X] T088 [P] `client/tests/input.test.ts`: 휠 한 칸(아래)은 시계 방향 한 번, 위는 반시계 방향 한 번, 잘게 쪼개진 입력은 모아서 한 번, 방향이 바뀌거나 한동안 쉬면 모은 값을 버림, 줄 단위 입력(deltaMode 1)도 한 칸으로 셈
+- [X] T089 `client/src/game/input.ts`에 휠 입력을 회전으로 바꾸는 함수를 더하고 `client/src/components/Game.tsx`에서 창의 `wheel` 이벤트에 잇는다(US1-19, FR-007). Ctrl과 함께 굴린 것(브라우저 확대)과 안내가 열려 있을 때는 받지 않는다
+- [X] T090 화면 문구: `client/src/components/Game.tsx`의 안내 한 줄에 놓으면 실패하는 이유별 경고(FR-009), `client/src/components/Board.tsx`의 미리보기 경고 색, `client/src/components/ResultOverlay.tsx`의 길 막힘 실패 문구, `client/src/components/Guide.tsx`의 회전 안내에 마우스 휠
+- [X] T091 `npm run rooms:verify:local`과 `npm run rooms:verify:remote`로 저장된 풀이가 새 판정에서도 모두 탈출하는지 확인하고, 브라우저에서 US1 시나리오 19~21을 확인한다. 결과를 `docs/devlog.md`에 적는다
+
+**Checkpoint**: 길이 막힌 판이 실패로 끝나고, 휠로 회전된다. 저장된 방과 서버의 판정은 그대로다.
 
 ---
 
@@ -356,7 +377,8 @@ T030 client/src/components/ResultOverlay.tsx
   요구사항 번호를 적는다(원칙의 워크플로).
 - 구현 중 동작을 바꿔야 하면 코드보다 [spec.md](./spec.md)를 먼저 고치고 이유를 `docs/devlog.md`에
   적는다(원칙 I).
-- 규칙의 결과가 달라지는 변경을 하면 `RULES_VERSION`을 올리고 방 풀을 다시 만든다.
+- 같은 놓기 기록의 탈출 여부나 조각 수가 달라질 수 있는 변경을 하면 `RULES_VERSION`을 올리고 방 풀을
+  다시 만든다. 기준은 [contracts/rules-module.md](./contracts/rules-module.md)의 "버전"에 있다.
 - 막힌 문제와 해결은 그날 `docs/devlog.md`에 적는다. 회고와 스터디 문서의 근거가 된다.
 - 개발자가 설명할 수 없는 코드는 넣지 않는다(원칙 V). 태스크를 끝낼 때마다 그 코드가 무엇을 왜 하는지
   말로 설명해 본다.

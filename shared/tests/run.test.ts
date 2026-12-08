@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pieceAt } from "../src/bag.ts";
-import { PIECE_NAMES } from "../src/pieces.ts";
-import { RULES_VERSION, applyPlacement, createRun, hasAnyMove, replay } from "../src/run.ts";
+import { PIECE_NAMES, distinctRotations, orientation } from "../src/pieces.ts";
+import { RULES_VERSION, applyPlacement, createRun, failureAfter, hasAnyMove, replay } from "../src/run.ts";
 import type { Placement, RunState } from "../src/types.ts";
 import { FIXTURE_ROOM, FIXTURE_SEED } from "../../client/src/game/fixtureRoom.ts";
 import { blocksToArt, roomFromArt, stateFromArt } from "./helpers/room.ts";
@@ -146,22 +146,25 @@ describe("applyPlacement", () => {
   });
 
   it("손패 3개 모두 놓을 곳이 없으면 failed / no-moves가 된다 (US1-15)", () => {
-    // 가로 I가 캐릭터 머리 위(1행)에 걸려, 조각을 놓을 수 있는 곳이 맨 윗줄 한 줄만 남는다.
+    // 가로 I가 캐릭터 머리 위(1행)에 걸려, 조각을 놓을 수 있는 곳이 맨 윗줄과 왼쪽 끝 열만 남는다.
+    // 캐릭터는 I 아래를 걸어 왼쪽 끝으로 가므로, 왼쪽 끝 열에서 비는 칸은 위의 두 칸뿐이다.
     // 손패의 나머지(T, X)와 새로 뽑히는 조각이 모두 3×3짜리면 더 놓을 수 없다.
+    // 왼쪽 끝 열로 출구와 이어져 있으므로 길이 막힌 것은 아니다.
     const seed = [...Array(200).keys()].find((s) => THREE_BY_THREE.includes(pieceAt(s, 3)))!;
-    const { room, state } = stateFromArt(["E....", ".....", "....S"], [I, T, X]);
-    const result = applyPlacement(room, seed, state, { slot: 0, rot: 1, x: 0 });
+    const { room, state } = stateFromArt(["E.....", "......", ".....S"], [I, T, X]);
+    const result = applyPlacement(room, seed, state, { slot: 0, rot: 1, x: 1 });
     if (!result.ok) throw new Error(result.reason);
-    expect(blocksToArt(room, result.state.blocks)).toEqual([".....", "BBBBB", "....."]);
+    expect(blocksToArt(room, result.state.blocks)).toEqual(["......", ".BBBBB", "......"]);
+    expect(result.state.character).toEqual({ x: 0, y: 2 });
     expect(result.state.status).toBe("failed");
     expect(result.state.failReason).toBe("no-moves");
     expect(hasAnyMove(room, result.state)).toBe(false);
   });
 
   it("손패 중 일부만 놓을 수 없으면 판이 계속된다 (Edge Case)", () => {
-    const { room, state } = stateFromArt(["E....", ".....", "....S"], [I, I, X]);
-    // 남은 가로 I는 맨 윗줄에 놓을 수 있으므로(출구를 덮게 되지만 놓을 수는 있다) 판이 계속된다.
-    const result = applyPlacement(room, 3, state, { slot: 0, rot: 1, x: 0 });
+    const { room, state } = stateFromArt(["E.....", "......", ".....S"], [I, I, X]);
+    // 남은 가로 I는 맨 윗줄에 놓을 수 있으므로 판이 계속된다.
+    const result = applyPlacement(room, 3, state, { slot: 0, rot: 1, x: 1 });
     if (!result.ok) throw new Error(result.reason);
     expect(result.state.status).toBe("playing");
     expect(hasAnyMove(room, result.state)).toBe(true);
@@ -206,6 +209,113 @@ describe("applyPlacement", () => {
         ok: false,
         reason: "run-ended",
       });
+    }
+  });
+});
+
+describe("출구로 가는 길이 막히면 실패한다", () => {
+  // 세로로 세운 I 조각(다섯 칸)의 회전.
+  const UPRIGHT = distinctRotations(I).find((rot) => orientation(I, rot).width === 1)!;
+
+  // 빈 줄이 다섯이라 세로 I가 방의 위부터 바닥까지를 막는다.
+  const LOW_ROOM = [
+    "......E",
+    ".......",
+    ".......",
+    ".......",
+    "S......",
+    "#######",
+  ];
+  // 빈 줄이 여섯이라 세로 I 위로 한 칸이 남는다.
+  const HIGH_ROOM = [
+    "......E",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    "S......",
+    "#######",
+  ];
+
+  it("놓기로 캐릭터 쪽과 출구 쪽이 갈리면 failed / path-blocked가 된다 (US1-21)", () => {
+    const { room, state } = stateFromArt(LOW_ROOM, [I, T, X]);
+    const result = applyPlacement(room, 1, state, { slot: 0, rot: UPRIGHT, x: 3 });
+    if (!result.ok) throw new Error(result.reason);
+    expect(blocksToArt(room, result.state.blocks)).toEqual([
+      "...B...",
+      "...B...",
+      "...B...",
+      "...B...",
+      "...B...",
+      "#######",
+    ]);
+    expect(result.state.status).toBe("failed");
+    expect(result.state.failReason).toBe("path-blocked");
+    // 판정은 캐릭터가 움직인 뒤에 한다. 캐릭터는 막힌 벽 앞까지 걸어가 있다.
+    expect(result.state.character).toEqual({ x: 2, y: 4 });
+    expect(result.state.placed).toBe(1);
+  });
+
+  it("길이 좁아졌을 뿐 빈칸으로 이어져 있으면 판이 계속된다 (Edge Case)", () => {
+    const { room, state } = stateFromArt(HIGH_ROOM, [I, T, X]);
+    const result = applyPlacement(room, 1, state, { slot: 0, rot: UPRIGHT, x: 3 });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.state.status).toBe("playing");
+    expect(result.state.failReason).toBeUndefined();
+  });
+
+  it("출구를 덮은 놓기는 여전히 exit-covered다", () => {
+    const { room, state } = stateFromArt(LOW_ROOM, [I, T, X]);
+    const result = applyPlacement(room, 1, state, { slot: 0, rot: UPRIGHT, x: 6 });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.state.failReason).toBe("exit-covered");
+  });
+
+  it("길이 막힌 판에는 더 놓을 수 없고, 그 기록은 not-escaped다", () => {
+    const { room, state } = stateFromArt(LOW_ROOM, [I, T, X]);
+    const blocked = applyPlacement(room, 1, state, { slot: 0, rot: UPRIGHT, x: 3 });
+    if (!blocked.ok) throw new Error(blocked.reason);
+    expect(applyPlacement(room, 1, blocked.state, { slot: 1, rot: 0, x: 0 })).toEqual({
+      ok: false,
+      reason: "run-ended",
+    });
+  });
+
+  it("처음부터 출구가 막혀 있는 방은 시작하자마자 실패다", () => {
+    const { room } = roomFromArt([
+      "..###..",
+      "..#E#..",
+      "..###..",
+      ".......",
+      "S......",
+      "#######",
+    ]);
+    const run = createRun(room, 1);
+    expect(run.status).toBe("failed");
+    expect(run.failReason).toBe("path-blocked");
+  });
+
+  it("failureAfter는 그 놓기를 했을 때의 실패 이유를 미리 알려 준다 (US1-20)", () => {
+    const { room, state } = stateFromArt(LOW_ROOM, [I, T, X]);
+    deepFreeze(state);
+    expect(failureAfter(room, 1, state, { slot: 0, rot: UPRIGHT, x: 3 })).toBe("path-blocked");
+    expect(failureAfter(room, 1, state, { slot: 0, rot: UPRIGHT, x: 6 })).toBe("exit-covered");
+    // 실패하지 않는 놓기와 놓을 수 없는 놓기는 null이다.
+    expect(failureAfter(room, 1, state, { slot: 0, rot: UPRIGHT, x: 0 })).toBeNull();
+    expect(failureAfter(room, 1, state, { slot: 0, rot: UPRIGHT, x: 9 })).toBeNull();
+  });
+
+  it("failureAfter의 결과는 모든 놓기에서 applyPlacement의 failReason과 같다", () => {
+    const { room, state } = stateFromArt(LOW_ROOM, [I, T, X]);
+    for (const slot of [0, 1, 2] as const) {
+      for (const rot of [0, 1, 2, 3] as const) {
+        for (let x = 0; x < room.width; x++) {
+          const placement: Placement = { slot, rot, x };
+          const result = applyPlacement(room, 1, state, placement);
+          const expected = result.ok && result.state.status === "failed" ? result.state.failReason : null;
+          expect(failureAfter(room, 1, state, placement), JSON.stringify(placement)).toBe(expected ?? null);
+        }
+      }
     }
   });
 });

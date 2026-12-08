@@ -1,7 +1,8 @@
 import { useEffect, useReducer, useRef } from "react";
 import { landing } from "../../../shared/src/placement.ts";
-import type { Placement, RunStatus } from "../../../shared/src/types.ts";
-import { actionForKey } from "../game/input.ts";
+import { failureAfter } from "../../../shared/src/run.ts";
+import type { FailReason, Placement, RunStatus } from "../../../shared/src/types.ts";
+import { actionForKey, createWheelRotator } from "../game/input.ts";
 import { createGame, currentPlacement, gameReducer, resumeGame } from "../game/reducer.ts";
 import type { GameState } from "../game/reducer.ts";
 import type { IssuedRun } from "../parse.ts";
@@ -14,15 +15,22 @@ import { ResultOverlay } from "./ResultOverlay.tsx";
 import type { SaveState } from "./ResultOverlay.tsx";
 import { TouchControls } from "./TouchControls.tsx";
 
-// 방 아래에 한 줄로 보여 주는 안내. 놓을 수 없음(FR-011)과 출구 덮임 경고(FR-009)가 여기에 나온다.
-function statusLine(game: GameState): { text: string; tone: "info" | "warn" } {
+/** 지금 자리에 놓으면 판이 실패로 끝날 때의 경고(FR-009). */
+const FAIL_WARNING: Record<FailReason, string> = {
+  "exit-covered": "이대로 놓으면 출구가 덮여 실패합니다.",
+  "path-blocked": "이대로 놓으면 출구로 가는 길이 막혀 실패합니다.",
+  "no-moves": "이대로 놓으면 다음 조각을 놓을 곳이 없어 실패합니다.",
+};
+
+// 방 아래에 한 줄로 보여 주는 안내. 놓을 수 없음(FR-011)과 놓으면 실패한다는 경고(FR-009)가 여기에 나온다.
+function statusLine(game: GameState, fail: FailReason | null): { text: string; tone: "info" | "warn" } {
   if (game.run.status !== "playing") return { text: "", tone: "info" };
   if (game.notice === "cannot-place") {
     return { text: "여기에는 놓을 수 없습니다. 조각이 방 위로 넘칩니다.", tone: "warn" };
   }
   const preview = landing(game.room, game.run, currentPlacement(game));
   if (!preview) return { text: "이 자리에는 놓을 수 없습니다.", tone: "warn" };
-  if (preview.coversExit) return { text: "이대로 놓으면 출구가 덮여 실패합니다.", tone: "warn" };
+  if (fail) return { text: FAIL_WARNING[fail], tone: "warn" };
   return { text: "한 칸 높이의 계단을 쌓아 캐릭터를 출구로 보내세요.", tone: "info" };
 }
 
@@ -70,9 +78,14 @@ export function Game({
   const playing = game.run.status === "playing";
   const showGuide = guide && playing;
 
-  // 안내가 열려 있는 동안에는 키 입력을 받지 않는다.
+  // 안내가 열려 있는 동안에는 키와 휠 입력을 받지 않는다.
   const guideOpenRef = useRef(showGuide);
   guideOpenRef.current = showGuide;
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+
+  // 지금 자리에 놓으면 판이 실패로 끝나는지. 규칙 모듈로 실제로 놓아 보고 안다.
+  const fail = playing ? failureAfter(game.room, game.seed, game.run, currentPlacement(game)) : null;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -93,13 +106,29 @@ export function Game({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  // 마우스 휠: 아래로 굴리면 시계 방향, 위로 굴리면 반시계 방향으로 회전한다.
+  useEffect(() => {
+    const rotation = createWheelRotator();
+    const onWheel = (event: WheelEvent) => {
+      // Ctrl과 함께 굴리는 것은 브라우저의 확대·축소다. 건드리지 않는다.
+      if (event.ctrlKey || event.metaKey) return;
+      if (guideOpenRef.current || !playingRef.current) return;
+      event.preventDefault(); // 회전하는 동안 페이지가 스크롤되지 않게 한다.
+      const dir = rotation(event.deltaY, event.deltaMode, event.timeStamp);
+      if (dir !== 0) dispatch({ type: "rotate", dir });
+    };
+    // preventDefault를 부르려면 passive가 아니어야 한다(브라우저는 창의 wheel을 기본으로 passive로 건다).
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => window.removeEventListener("wheel", onWheel);
+  }, []);
+
   // 놓기 기록은 조각을 놓을 때만 바뀐다. 판을 시작했을 때도 한 번 불린다.
   useEffect(() => {
     onProgress(game.placements, game.run.status);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.placements]);
 
-  const status = statusLine(game);
+  const status = statusLine(game, fail);
 
   return (
     <>
@@ -108,6 +137,7 @@ export function Game({
       <main className="stage">
         <Board
           game={game}
+          fail={fail}
           onPointColumn={(column, force) => dispatch({ type: "pointColumn", column, force })}
           onDrop={() => dispatch({ type: "drop" })}
         />

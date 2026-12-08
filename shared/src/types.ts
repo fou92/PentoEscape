@@ -47,7 +47,13 @@ export type Placement = {
 };
 
 export type RunStatus = "playing" | "escaped" | "failed";
-export type FailReason = "exit-covered" | "no-moves";
+/**
+ * 판이 실패로 끝난 이유.
+ * - exit-covered: 출구 칸이 블록으로 덮였다.
+ * - path-blocked: 캐릭터가 있는 빈 공간과 출구가 벽과 블록으로 완전히 갈렸다.
+ * - no-moves: 손패의 조각 3개 모두 놓을 곳이 없다.
+ */
+export type FailReason = "exit-covered" | "path-blocked" | "no-moves";
 
 /** 판의 상태. 저장하지 않는 값이며 언제나 "방 + 시드 + 놓기 기록"을 재생해 만든다. */
 export type RunState = {

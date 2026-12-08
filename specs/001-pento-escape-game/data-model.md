@@ -56,13 +56,14 @@
 | `drawn` | 정수 | 지금까지 가방에서 꺼낸 조각 수 (다음 조각은 `pieceAt(seed, drawn)`) |
 | `placed` | 정수 | 놓은 조각 수 |
 | `status` | `"playing" \| "escaped" \| "failed"` | |
-| `failReason` | `"exit-covered" \| "no-moves"` | `failed`일 때만 |
+| `failReason` | `"exit-covered" \| "path-blocked" \| "no-moves"` | `failed`일 때만 |
 
 **상태 전이**
 
 ```text
 playing --놓기: 캐릭터가 출구에 닿음--------------> escaped
 playing --놓기: 출구 칸이 블록으로 덮임-----------> failed (exit-covered)
+playing --놓기 뒤: 출구로 가는 길이 막힘---------> failed (path-blocked)
 playing --놓기 뒤: 손패 3개 모두 놓을 곳이 없음---> failed (no-moves)
 playing --놓기: 그 밖의 경우---------------------> playing
 playing --놓을 수 없는 자리에 드롭---------------> playing (아무것도 바뀌지 않음)

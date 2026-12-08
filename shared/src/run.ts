@@ -2,15 +2,16 @@
 // 화면과 서버가 이 파일의 함수만으로 판을 진행한다.
 
 import { pieceAt } from "./bag.ts";
-import { moveCharacter } from "./character.ts";
+import { exitConnected, moveCharacter } from "./character.ts";
 import { cellIndex, emptyBlocks } from "./grid.ts";
 import { distinctRotations, orientation } from "./pieces.ts";
 import { dropPiece, isValidSlotAndRot } from "./placement.ts";
 import type { Cell, FailReason, Placement, Room, RunState } from "./types.ts";
 
 /**
- * 규칙 버전. 이 모듈의 결과가 달라지는 변경을 하면 올린다.
+ * 규칙 버전. 같은 방, 시드, 놓기 기록의 탈출 여부나 조각 수가 달라질 수 있는 변경을 하면 올린다.
  * 서버는 이 버전으로 확인한 방만 발급하고, 화면은 버전이 다른 판을 시작하지 않는다.
+ * 탈출 판정을 바꾸지 않는 변경(탈출할 수 없게 된 판을 더 일찍 실패로 끝내는 길 막힘 판정)은 올리지 않는다.
  */
 export const RULES_VERSION = 1;
 
@@ -46,6 +47,10 @@ function settle(room: Room, state: RunState): { state: RunState; path: Cell[] } 
   const moved: RunState = { ...state, character: move.position };
   if (move.escaped) {
     return { state: { ...moved, status: "escaped" }, path: move.path };
+  }
+  // 출구로 가는 길이 완전히 막혔으면 더 해도 탈출할 수 없다.
+  if (!exitConnected(room, moved.blocks, moved.character)) {
+    return { state: { ...moved, status: "failed", failReason: "path-blocked" }, path: move.path };
   }
   if (!hasAnyMove(room, moved)) {
     return { state: { ...moved, status: "failed", failReason: "no-moves" }, path: move.path };
@@ -106,6 +111,16 @@ export function applyPlacement(
   }
 
   return { ok: true, ...settle(room, placed) };
+}
+
+/**
+ * 미리보기용: 그 놓기를 하면 판이 실패로 끝나는가. 끝나면 그 이유, 아니면 null.
+ * 놓을 수 없는 놓기도 null이다(판이 그대로이므로).
+ */
+export function failureAfter(room: Room, seed: number, state: RunState, placement: Placement): FailReason | null {
+  const result = applyPlacement(room, seed, state, placement);
+  if (!result.ok || result.state.status !== "failed") return null;
+  return result.state.failReason ?? null;
 }
 
 /**

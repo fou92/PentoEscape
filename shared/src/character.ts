@@ -117,3 +117,33 @@ export function moveCharacter(
     path: pathTo(best),
   };
 }
+
+/**
+ * from 칸에서 빈칸을 상하좌우로 따라가 출구 칸에 닿을 수 있는가.
+ *
+ * 캐릭터의 걸음(옆으로 가기, 떨어지기, 한 칸 올라서기)은 모두 상하좌우로 이어진 빈칸 사이에서만
+ * 일어나고, 블록은 한 번 놓이면 사라지지 않는다. 그래서 false면 앞으로 어떤 조각을 놓아도 탈출할 수
+ * 없다. 이때 판을 실패로 끝낸다(run.ts).
+ * true라고 해서 탈출할 수 있다는 뜻은 아니다. 빈칸은 이어져 있어도 계단을 쌓을 방법이 없을 수 있다.
+ *
+ * 광선은 보지 않는다. 광선은 조각으로 끊을 수 있어 나중에 길이 다시 열린다.
+ */
+export function exitConnected(room: Room, blocks: readonly number[], from: Cell): boolean {
+  const { exit } = room;
+  const seen = new Set<number>([cellIndex(room, from.x, from.y)]);
+  const stack: Cell[] = [from];
+  while (stack.length > 0) {
+    const { x, y } = stack.pop()!;
+    if (x === exit.x && y === exit.y) return true;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (!isEmpty(room, blocks, nx, ny)) continue;
+      const key = cellIndex(room, nx, ny);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      stack.push({ x: nx, y: ny });
+    }
+  }
+  return false;
+}

@@ -1,4 +1,4 @@
-import type { RunState } from "../../../shared/src/types.ts";
+import type { FailReason, RunState } from "../../../shared/src/types.ts";
 import { statsText } from "./Hud.tsx";
 import type { StatsView } from "./Hud.tsx";
 
@@ -17,8 +17,9 @@ type Props = {
   onRetrySave: () => void;
 };
 
-const FAIL_TEXT = {
+const FAIL_TEXT: Record<FailReason, string> = {
   "exit-covered": "출구가 블록으로 덮였습니다.",
+  "path-blocked": "출구로 가는 길이 막혔습니다.",
   "no-moves": "손패의 조각을 놓을 곳이 없습니다.",
 };
 

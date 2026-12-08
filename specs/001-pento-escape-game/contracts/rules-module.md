@@ -11,8 +11,10 @@
   DB를 쓰지 않는다. 인자로 받은 값을 고치지 않고 새 값을 돌려준다.
 - **결정적**: 같은 인자에는 언제 어디서 실행해도 같은 결과가 나온다(원칙 II, FR-003).
 - **의존성 없음**: 외부 패키지를 import하지 않는다. 브라우저와 Node에서 같은 파일을 그대로 쓴다.
-- **버전**: `RULES_VERSION`(정수)을 내놓는다. 아래 "화면과 서버가 함께 쓰는 함수"의 결과가 달라지는
-  변경을 하면 값을 올린다.
+- **버전**: `RULES_VERSION`(정수)을 내놓는다. 같은 방, 시드, 놓기 기록에 대해 **탈출 여부나 조각 수가
+  달라질 수 있는** 변경을 하면 값을 올린다(놓기, 캐릭터 이동, 조각 순서, 레이저). 서버가 저장하는 것과
+  방 풀의 풀이가 유효한지는 이 둘로 정해지기 때문이다. 탈출 판정을 바꾸지 않는 변경은 올리지 않는다.
+  예: 어차피 탈출할 수 없게 된 판을 더 일찍 실패로 끝내는 "길 막힘" 판정(2026-12-08 추가).
 
 ## 화면과 서버가 함께 쓰는 함수
 
@@ -27,6 +29,8 @@
 | `beamCells(room, state)` | 지금 광선이 지나는 칸들 |
 | `replay(room, seed, placements)` | 놓기 기록을 처음부터 적용한 결과 |
 | `hasAnyMove(room, state)` | 손패의 조각 중 하나라도 놓을 수 있는 자리가 있는지 (실패 판정에 쓴다) |
+| `exitConnected(room, blocks, from)` | `from` 칸에서 빈칸을 상하좌우로 따라가 출구 칸에 닿을 수 있는지 (길 막힘 실패 판정에 쓴다) |
+| `failureAfter(room, seed, state, placement)` | 그 놓기를 하면 판이 실패로 끝나는지. 끝나면 그 이유, 아니면 `null` (미리보기의 경고에 쓴다) |
 | `distinctRotations(type)` | 모양이 서로 다른 회전만 담은 목록 (X는 1개, I는 2개) |
 
 ### `applyPlacement`의 결과
@@ -49,7 +53,7 @@
 - `"escaped"`는 기록의 **마지막** 놓기에서 탈출한 경우뿐이다. 중간에 탈출하고도 놓기가 더 있거나,
   놓을 수 없는 놓기가 섞여 있거나, 판이 실패로 끝났거나, 끝까지 탈출하지 못했으면 `"not-escaped"`다.
 - `reason`은 `applyPlacement`의 거부 이유(`out-of-range`, `above-top`, `run-ended`), 실패 이유
-  (`exit-covered`, `no-moves`), `not-finished`(끝까지 탈출하지 못함), `invalid-log`(기록이 배열이 아님)
+  (`exit-covered`, `path-blocked`, `no-moves`), `not-finished`(끝까지 탈출하지 못함), `invalid-log`(기록이 배열이 아님)
   중 하나다. 탈출한 뒤에 놓기가 더 있으면 그 놓기에서 `run-ended`가 된다.
 - 형식이 깨진 기록을 받아도 예외를 던지지 않고 `"not-escaped"`를 돌려준다.
 - 서버의 결과 확인(FR-016)과 방 풀의 풀이 확인(FR-004)이 모두 이 함수를 쓴다.
@@ -59,6 +63,18 @@
 - `replay(room, seed, log)`의 결과는 `createRun` 뒤 `applyPlacement`를 차례로 부른 결과와 같다.
 - `landing`이 돌려준 칸들은 같은 놓기로 `applyPlacement`를 했을 때 새로 블록이 되는 칸들과 같다.
 - `landing`이 `null`이면 `applyPlacement`는 `ok: false`다.
+- `failureAfter`가 돌려주는 이유는 같은 놓기로 `applyPlacement`를 한 상태의 `failReason`과 같다.
+- `replay`가 `"escaped"`인 기록은 중간의 어느 상태에서도 길이 막혀 있지 않다. 캐릭터는 상하좌우로
+  이어진 빈칸으로만 옮겨 가고 블록은 사라지지 않으므로, 한 번 막히면 다시 이어지지 않기 때문이다.
+  그래서 길 막힘 판정은 탈출 판정을 바꾸지 않는다.
+
+### 길 막힘 판정에서 주의할 것
+
+- 판정 순서: 놓기 → 출구가 덮였으면 `exit-covered` → 캐릭터 이동 → 탈출했으면 `escaped` → 길이
+  막혔으면 `path-blocked` → 놓을 곳이 없으면 `no-moves`.
+- 광선(User Story 4)은 막힌 것으로 치지 않는다. 광선은 조각으로 끊을 수 있어 나중에 길이 다시 열린다.
+- 포탈(User Story 5)을 넣으면 포탈로 이어진 칸도 이어진 것으로 봐야 한다. 그러지 않으면 탈출할 수
+  있는 판을 실패로 끝내게 되어 탈출 판정이 달라진다.
 
 ## 방 생성 스크립트만 쓰는 함수
 

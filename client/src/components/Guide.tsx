@@ -15,7 +15,7 @@ const key = (name: string) => ({ key: name });
 
 const KEYBOARD: Row[] = [
   { action: "위치", ways: [["마우스를 방 위에서 움직이기"], [key("A"), key("D"), "로 한 칸씩"]] },
-  { action: "회전", ways: [[key("W"), "시계 방향"], [key("Q"), "반시계 방향"]] },
+  { action: "회전", ways: [[key("W"), "시계 방향"], [key("Q"), "반시계 방향"], ["또는 마우스 휠"]] },
   { action: "드롭", ways: [[key("Space"), "또는 클릭"]] },
   { action: "조각 고르기", ways: [[key("1"), key("2"), key("3"), "또는 손패 클릭"]] },
 ];
