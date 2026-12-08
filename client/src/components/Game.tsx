@@ -1,13 +1,15 @@
 import { useEffect, useReducer, useRef } from "react";
+import { upcomingPieces } from "../../../shared/src/bag.ts";
 import { beamCells } from "../../../shared/src/laser.ts";
 import { landing } from "../../../shared/src/placement.ts";
-import { failureAfter } from "../../../shared/src/run.ts";
+import { applyPlacement } from "../../../shared/src/run.ts";
 import type { FailReason, Placement, RunStatus } from "../../../shared/src/types.ts";
 import { actionForKey, createWheelRotator } from "../game/input.ts";
 import { createGame, currentPlacement, gameReducer, resumeGame } from "../game/reducer.ts";
 import type { GameState } from "../game/reducer.ts";
 import type { IssuedRun } from "../parse.ts";
 import { Board } from "./Board.tsx";
+import type { MovePreview } from "./Board.tsx";
 import { Guide } from "./Guide.tsx";
 import { Hand } from "./Hand.tsx";
 import { Hud } from "./Hud.tsx";
@@ -15,6 +17,9 @@ import type { StatsView } from "./Hud.tsx";
 import { ResultOverlay } from "./ResultOverlay.tsx";
 import type { SaveState } from "./ResultOverlay.tsx";
 import { TouchControls } from "./TouchControls.tsx";
+
+/** 화면에 미리 보여 주는 다음 조각의 수. */
+const NEXT_PREVIEW_COUNT = 3;
 
 /** 지금 자리에 놓으면 판이 실패로 끝날 때의 경고(FR-009). */
 const FAIL_WARNING: Record<FailReason, string> = {
@@ -24,8 +29,12 @@ const FAIL_WARNING: Record<FailReason, string> = {
 };
 
 // 방 아래에 한 줄로 보여 주는 안내. 놓을 수 없음(FR-011), 놓으면 실패한다는 경고(FR-009),
-// 레이저 광선의 뜻(FR-024)이 여기에 나온다.
-function statusLine(game: GameState, fail: FailReason | null): { text: string; tone: "info" | "warn" } {
+// 탈출 미리보기, 레이저 광선의 뜻(FR-024)이 여기에 나온다.
+function statusLine(
+  game: GameState,
+  fail: FailReason | null,
+  willEscape: boolean,
+): { text: string; tone: "info" | "warn" | "good" } {
   if (game.run.status !== "playing") return { text: "", tone: "info" };
   if (game.notice === "cannot-place") {
     return { text: "여기에는 놓을 수 없습니다. 조각이 방 위로 넘칩니다.", tone: "warn" };
@@ -33,6 +42,7 @@ function statusLine(game: GameState, fail: FailReason | null): { text: string; t
   const preview = landing(game.room, game.run, currentPlacement(game));
   if (!preview) return { text: "이 자리에는 놓을 수 없습니다.", tone: "warn" };
   if (fail) return { text: FAIL_WARNING[fail], tone: "warn" };
+  if (willEscape) return { text: "이대로 놓으면 캐릭터가 출구로 탈출합니다!", tone: "good" };
   // 광선이 남아 있는 동안에는 광선의 뜻을 알려 준다(FR-024).
   if (game.room.lasers.length > 0 && beamCells(game.room, game.run).length > 0) {
     return { text: "레이저는 캐릭터가 못 지나갑니다. 조각으로 막으세요.", tone: "info" };
@@ -90,8 +100,18 @@ export function Game({
   const playingRef = useRef(playing);
   playingRef.current = playing;
 
-  // 지금 자리에 놓으면 판이 실패로 끝나는지. 규칙 모듈로 실제로 놓아 보고 안다.
-  const fail = playing ? failureAfter(game.room, game.seed, game.run, currentPlacement(game)) : null;
+  // 지금 자리에 놓았을 때의 결과(실패 여부, 캐릭터 예상 이동 위치·경로). 규칙 모듈로 미리 적용해 본다.
+  const after = playing ? applyPlacement(game.room, game.seed, game.run, currentPlacement(game)) : null;
+  const fail = after?.ok && after.state.status === "failed" ? (after.state.failReason ?? null) : null;
+  const movePreview: MovePreview | null =
+    after?.ok && after.state.status !== "failed" && after.path.length > 0
+      ? {
+          destination: after.state.character,
+          path: after.path,
+          escaped: after.state.status === "escaped",
+        }
+      : null;
+  const nextPieces = upcomingPieces(game.seed, game.run.drawn, NEXT_PREVIEW_COUNT);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -134,7 +154,7 @@ export function Game({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.placements]);
 
-  const status = statusLine(game, fail);
+  const status = statusLine(game, fail, movePreview?.escaped ?? false);
 
   return (
     <>
@@ -144,19 +164,30 @@ export function Game({
         <Board
           game={game}
           fail={fail}
+          movePreview={movePreview}
           onPointColumn={(column, force) => dispatch({ type: "pointColumn", column, force })}
           onDrop={() => dispatch({ type: "drop" })}
         />
         <ResultOverlay run={game.run} save={save} stats={stats} onNewRun={onNewRun} onRetrySave={onRetrySave} />
       </main>
 
-      <p className={status.tone === "warn" ? "status status-warn" : "status"} aria-live="polite">
+      <p
+        className={
+          status.tone === "warn"
+            ? "status status-warn"
+            : status.tone === "good"
+              ? "status status-good"
+              : "status"
+        }
+        aria-live="polite"
+      >
         {status.text}
       </p>
 
       <Hand
         hand={game.run.hand}
         rots={game.rots}
+        next={nextPieces}
         selected={game.slot}
         disabled={!playing || showGuide}
         onSelect={(slot) => dispatch({ type: "selectSlot", slot })}

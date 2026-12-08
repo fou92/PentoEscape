@@ -337,7 +337,7 @@ describe("레이저가 있는 판 (User Story 4)", () => {
     const { status, body } = await issue();
     expect(status).toBe(201);
     expect(body.run.room.lasers).toEqual(laserRoom.room.lasers);
-    expect(body.run.room.lasers).toHaveLength(1);
+    expect(body.run.room.lasers.length).toBeGreaterThanOrEqual(1);
     const row = await env.DB.prepare("SELECT has_laser FROM rooms WHERE seed = ?").bind(laserRoom.seed).first();
     expect(row).toEqual({ has_laser: 1 });
   });
@@ -425,11 +425,17 @@ describe("GET /api/health — 상태 확인", () => {
     expect(reply.body).toEqual({ ok: true, db: true, rulesVersion: RULES_VERSION, roomPool: pool.length });
   });
 
-  it("방 수는 현재 규칙 버전의 방만 센다", async () => {
+  it("방 수는 현재 규칙 버전에서 풀이 길이 하한 이상인 방만 센다", async () => {
     await clearTables(env.DB);
     await insertRooms(env.DB, pool.slice(0, 1));
-    await insertRooms(env.DB, pool.slice(1), RULES_VERSION + 1);
+    await insertRooms(env.DB, pool.slice(1, 2), RULES_VERSION + 1);
+    // 풀이 길이가 하한(5) 미만인 예전 쉬운 방은 발급도 되지 않고 방 수에도 세지 않는다.
+    const shortRoom = { ...pool[2], solution: pool[2].solution.slice(0, 3) };
+    await insertRooms(env.DB, [shortRoom]);
     expect((await call("GET", "/api/health")).body.roomPool).toBe(1);
+    const issued = await issue();
+    expect(issued.status).toBe(201);
+    expect(issued.body.run.seed).toBe(pool[0].seed);
   });
 });
 

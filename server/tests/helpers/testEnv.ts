@@ -31,14 +31,14 @@ export async function applySchema(db: D1Database): Promise<void> {
 
 export type TestRoom = { seed: number; room: Room; solution: Placement[] };
 
-/** 풀이가 있는 시험용 방 n개. 시드 1부터 차례로 만들어 풀이가 3개 이상인 방만 고른다. */
+/** 풀이가 있는 시험용 방 n개. 시드 1부터 차례로 만들어 풀이가 5개 이상인 방만 고른다. */
 export function makeTestRooms(n: number): TestRoom[] {
   const rooms: TestRoom[] = [];
-  for (let seed = 1; rooms.length < n && seed < 1000; seed++) {
+  for (let seed = 1; rooms.length < n && seed < 2000; seed++) {
     const room = generateRoom(seed);
     if (!room) continue;
     const solution = solve(room, seed);
-    if (!solution || solution.length < 3) continue;
+    if (!solution || solution.length < 5) continue;
     rooms.push({ seed, room, solution });
   }
   if (rooms.length < n) throw new Error("시험용 방을 다 만들지 못했다");
@@ -59,7 +59,7 @@ export function makeLaserTestRoom(): LaserTestRoom {
     const room = generateRoom(seed, { lasers: true });
     if (!room || room.lasers.length === 0) continue;
     const solution = solve(room, seed);
-    if (!solution || solution.length < 3) continue;
+    if (!solution || solution.length < 5) continue;
     const solutionWithoutLaser = solve({ ...room, lasers: [] }, seed);
     if (!solutionWithoutLaser) continue;
     if (replay(room, seed, solutionWithoutLaser).status === "escaped") continue;

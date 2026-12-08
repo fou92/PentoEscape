@@ -14,10 +14,18 @@ const HEADROOM = 5;
 // 캐릭터가 한 칸을 걷는 연출의 시간(밀리초).
 const STEP_MS = 70;
 
+export type MovePreview = {
+  destination: Cell;
+  path: readonly Cell[];
+  escaped: boolean;
+};
+
 type Props = {
   game: GameState;
   /** 지금 자리에 놓으면 판이 실패로 끝나는 경우 그 이유. */
   fail: FailReason | null;
+  /** 지금 자리에 놓았을 때 캐릭터가 이동할 예상 위치와 경로. 제자리이거나 실패하면 null. */
+  movePreview: MovePreview | null;
   /** 포인터가 가리키는 열이 정해졌다. force는 같은 열이어도 다시 맞춘다(터치). */
   onPointColumn: (column: number, force: boolean) => void;
   onDrop: () => void;
@@ -83,7 +91,7 @@ function CellRect({ x, y, className, fill }: { x: number; y: number; className: 
   return <rect className={className} x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} rx={0.12} fill={fill} />;
 }
 
-export function Board({ game, fail, onPointColumn, onDrop }: Props) {
+export function Board({ game, fail, movePreview, onPointColumn, onDrop }: Props) {
   const { room, run } = game;
   const svgRef = useRef<SVGSVGElement>(null);
   const playing = run.status === "playing";
@@ -244,6 +252,21 @@ export function Board({ game, fail, onPointColumn, onDrop }: Props) {
             <text x={0.5} y={0.53}>
               !
             </text>
+          </g>
+        )}
+
+        {/* 지금 자리에 놓았을 때 캐릭터가 이동할 예상 경로와 위치(FR-009). */}
+        {movePreview && (
+          <g className={movePreview.escaped ? "move-preview move-preview-escape" : "move-preview"}>
+            <polyline
+              className="move-preview-path"
+              points={[run.character, ...movePreview.path].map((c) => `${c.x + 0.5},${c.y + 0.5}`).join(" ")}
+            />
+            <g transform={`translate(${movePreview.destination.x} ${movePreview.destination.y})`}>
+              <circle className="character-preview-body" cx={0.5} cy={0.54} r={0.35} />
+              <circle className="character-preview-eye" cx={0.38} cy={0.48} r={0.05} />
+              <circle className="character-preview-eye" cx={0.62} cy={0.48} r={0.05} />
+            </g>
           </g>
         )}
 

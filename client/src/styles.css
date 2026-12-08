@@ -325,6 +325,52 @@ button:focus-visible {
   opacity: 0.35;
 }
 
+/* 캐릭터 이동 위치·경로 미리보기(FR-009) */
+.move-preview {
+  pointer-events: none;
+}
+
+.move-preview-path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.65;
+  stroke-width: 0.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 0.16 0.14;
+}
+
+.character-preview-body {
+  fill: var(--accent);
+  fill-opacity: 0.22;
+  stroke: var(--accent);
+  stroke-opacity: 0.85;
+  stroke-width: 0.06;
+  stroke-dasharray: 0.14 0.1;
+}
+
+.character-preview-eye {
+  fill: var(--accent);
+  fill-opacity: 0.7;
+}
+
+.move-preview-escape .move-preview-path {
+  stroke: var(--exit);
+  stroke-opacity: 0.9;
+}
+
+.move-preview-escape .character-preview-body {
+  fill: var(--exit);
+  fill-opacity: 0.28;
+  stroke: var(--exit);
+  stroke-opacity: 1;
+}
+
+.move-preview-escape .character-preview-eye {
+  fill: var(--exit);
+  fill-opacity: 0.85;
+}
+
 /* ---------- 결과 화면 ---------- */
 .overlay {
   position: absolute;
@@ -511,9 +557,65 @@ button:focus-visible {
   font-weight: 600;
 }
 
-/* ---------- 손패 ---------- */
-.hand {
+.status-good {
+  color: var(--exit);
+  font-weight: 600;
+}
+
+/* ---------- 손패와 다음 조각 미리보기 ---------- */
+.hand-area {
   grid-area: hand;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.next-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.next-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.next-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.next-item {
+  width: 38px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid var(--panel-border);
+  background: var(--room);
+  opacity: 0.65;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.next-item-first {
+  opacity: 1;
+  border-color: var(--text-dim);
+  background: var(--panel);
+}
+
+.next-item svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hand {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
@@ -690,8 +792,17 @@ button:focus-visible {
     align-self: center;
   }
 
+  .hand-area {
+    gap: 4px;
+  }
+
+  .next-item {
+    width: 32px;
+    height: 24px;
+  }
+
   .hand-slot {
-    height: clamp(44px, 20dvh, 84px);
+    height: clamp(44px, 16dvh, 72px);
   }
 
   .control {

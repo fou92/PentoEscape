@@ -22,6 +22,7 @@
 |---|---|
 | `orientation(type, rot)` | 조각 종류와 회전에 해당하는 칸 목록, 너비, 높이를 돌려준다 |
 | `pieceAt(seed, n)` | 그 시드의 판에서 n번째(0부터)로 나오는 조각 종류. 18개마다 18종이 한 번씩 나온다 |
+| `upcomingPieces(seed, drawn, count)` | 현재 `drawn` 이후 가방에서 나올 다음 조각 `count`개(화면의 다음 조각 미리보기에 쓴다) |
 | `createRun(room, seed)` | 판의 처음 상태(RunState). 손패 3개를 채우고 캐릭터를 처음 한 번 움직인 상태다 |
 | `landing(room, state, placement)` | 그 놓기로 조각이 멈출 칸들과 출구를 덮는지 여부. 놓을 수 없으면 `null` |
 | `applyPlacement(room, seed, state, placement)` | 놓기 한 번을 적용한 다음 상태. 놓을 수 없으면 상태를 바꾸지 않고 그 사실을 알린다 |

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pieceAt } from "../src/bag.ts";
+import { pieceAt, upcomingPieces } from "../src/bag.ts";
 import { PIECE_COUNT } from "../src/pieces.ts";
 
 const SEEDS = [0, 1, 2, 17, 12345, 20261207, 4294967295];
@@ -41,5 +41,17 @@ describe("가방 룰", () => {
       expect(piece).toBeGreaterThanOrEqual(0);
       expect(piece).toBeLessThan(PIECE_COUNT);
     }
+  });
+
+  it("upcomingPieces는 drawn 이후 순서대로 count개의 다음 조각을 돌려준다 (US1-22)", () => {
+    expect(upcomingPieces(42, 3, 3)).toEqual([pieceAt(42, 3), pieceAt(42, 4), pieceAt(42, 5)]);
+    // 가방 경계(17 → 18)를 넘어도 이어진다.
+    expect(upcomingPieces(42, 16, 4)).toEqual([
+      pieceAt(42, 16),
+      pieceAt(42, 17),
+      pieceAt(42, 18),
+      pieceAt(42, 19),
+    ]);
+    expect(upcomingPieces(42, 0, 0)).toEqual([]);
   });
 });

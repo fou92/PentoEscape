@@ -24,3 +24,10 @@ export function pieceAt(seed: number, n: number): PieceType {
   const types = Array.from({ length: PIECE_COUNT }, (_, i) => i);
   return createRng(bagSeed(seed, bag)).shuffle(types)[position];
 }
+
+/** 현재 drawn 이후 가방에서 순서대로 나올 다음 조각 count개. 화면의 다음 조각 미리보기에 쓴다. */
+export function upcomingPieces(seed: number, drawn: number, count: number): PieceType[] {
+  const next: PieceType[] = [];
+  for (let i = 0; i < count; i++) next.push(pieceAt(seed, drawn + i));
+  return next;
+}

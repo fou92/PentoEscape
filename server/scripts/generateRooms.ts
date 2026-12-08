@@ -13,7 +13,7 @@ import { RULES_VERSION, replay } from "../../shared/src/run.ts";
 import { solve } from "../../shared/src/solver.ts";
 
 /** 풀에 넣는 방의 풀이 길이 하한. 너무 쉬운 방을 뺀다. */
-const MIN_SOLUTION_LENGTH = 3;
+const MIN_SOLUTION_LENGTH = 5;
 /** 한 번에 시도하는 시드 수의 상한. 조건이 잘못되어 끝나지 않는 일을 막는다. */
 const MAX_TRIES_PER_ROOM = 200;
 

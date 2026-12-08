@@ -9,14 +9,16 @@ import { createRng } from "./rng.ts";
 import type { Cell, Laser, Room } from "./types.ts";
 
 export type GenerateOptions = {
-  /** true면 방의 일부(LASER_RATE)에 레이저 하나를 둔다. 기본은 레이저 없음. */
+  /** true면 방의 일부(LASER_RATE)에 레이저 1~2개를 둔다. 기본은 레이저 없음. */
   lasers?: boolean;
 };
 
 /** 출구나 시작 칸을 고를 때 무작위로 찔러 보는 횟수. */
 const PICK_TRIES = 30;
 /** 레이저 옵션을 줬을 때 레이저를 두는 방의 비율. */
-const LASER_RATE = 0.3;
+const LASER_RATE = 0.5;
+/** 레이저 방 가운데 직교 방향의 두 번째 레이저를 추가로 두는 비율. */
+const SECOND_LASER_RATE = 0.25;
 /** 광선의 최소 길이(칸). 이보다 짧은 자리에는 레이저를 두지 않는다. */
 const MIN_BEAM_LENGTH = 2;
 
@@ -67,8 +69,8 @@ export function generateRoom(seed: number, options: GenerateOptions = {}): Room 
   const range = (lo: number, hi: number): number => lo + rng.int(hi - lo + 1);
   const chance = (p: number): boolean => rng.next() / 4294967296 < p;
 
-  const width = range(6, 10);
-  const height = range(8, 12);
+  const width = range(8, 10);
+  const height = range(10, 12);
   const wall: boolean[] = new Array<boolean>(width * height).fill(false);
   const setWall = (x: number, y: number): void => {
     if (x >= 0 && x < width && y >= 0 && y < height) wall[y * width + x] = true;
@@ -82,8 +84,8 @@ export function generateRoom(seed: number, options: GenerateOptions = {}): Room 
     for (let k = 0; k < floor; k++) setWall(x, height - 1 - k);
   }
 
-  // 옆벽에서 튀어나온 턱
-  const ledges = rng.int(3);
+  // 옆벽에서 튀어나온 턱 (1~2개)
+  const ledges = range(1, 2);
   for (let i = 0; i < ledges; i++) {
     const fromLeft = chance(0.5);
     const y = range(2, height - 4);
@@ -91,8 +93,8 @@ export function generateRoom(seed: number, options: GenerateOptions = {}): Room 
     for (let k = 0; k < length; k++) setWall(fromLeft ? k : width - 1 - k, y);
   }
 
-  // 방 안에 떠 있는 벽
-  const floats = rng.int(3);
+  // 방 안에 떠 있는 벽 (1~2개)
+  const floats = range(1, 2);
   for (let i = 0; i < floats; i++) {
     const x = range(1, width - 2);
     const y = range(2, height - 3);
@@ -110,22 +112,22 @@ export function generateRoom(seed: number, options: GenerateOptions = {}): Room 
     }
   }
 
-  // 출구: 위쪽 1/3 안의 빈칸
+  // 출구: 맨 위 2줄 안의 빈칸
   let exit: Cell | null = null;
   for (let t = 0; t < PICK_TRIES && !exit; t++) {
     const x = rng.int(width);
-    const y = rng.int(Math.max(1, Math.floor(height / 3)));
+    const y = rng.int(2);
     if (isOpen(x, y)) exit = { x, y };
   }
   if (!exit) return null;
 
-  // 시작 칸: 어느 열의 바닥 위. 출구보다 3칸 이상 아래여야 한다.
+  // 시작 칸: 어느 열의 바닥 위. 출구보다 6칸 이상 아래여야 한다.
   let start: Cell | null = null;
   for (let t = 0; t < PICK_TRIES && !start; t++) {
     const x = rng.int(width);
     let y = height - 1;
     while (y >= 0 && !isOpen(x, y)) y--;
-    if (y >= 0 && y - exit.y >= 3) start = { x, y };
+    if (y >= 0 && y - exit.y >= 6) start = { x, y };
   }
   if (!start) return null;
 
@@ -146,7 +148,14 @@ export function generateRoom(seed: number, options: GenerateOptions = {}): Room 
     const first = preferHorizontal ? horizontal : vertical;
     const second = preferHorizontal ? vertical : horizontal;
     const from = first.length > 0 ? first : second;
-    if (from.length > 0) room.lasers = [from[rng.int(from.length)]];
+    if (from.length > 0) {
+      room.lasers.push(from[rng.int(from.length)]);
+      // 레이저 방의 일부에는 직교 방향의 두 번째 레이저를 둔다.
+      if (chance(SECOND_LASER_RATE)) {
+        const other = from === horizontal ? vertical : horizontal;
+        if (other.length > 0) room.lasers.push(other[rng.int(other.length)]);
+      }
+    }
   }
 
   // 조각을 하나도 놓지 않고 탈출되는 방은 쓰지 않는다.
