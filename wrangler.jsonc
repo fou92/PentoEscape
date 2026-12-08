@@ -14,6 +14,7 @@
     {
       "binding": "DB",
       "database_name": "pento-escape",
+      "database_id": "22548833-7039-44fb-ae12-c2b09daa0752",
       "migrations_dir": "server/migrations"
     }
   ]

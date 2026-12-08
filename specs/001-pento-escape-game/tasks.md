@@ -144,9 +144,9 @@ namespace, 생성자 매개변수 속성은 쓰지 않는다([research.md](./res
 **Purpose**: 과제의 필수 조건인 외부 접속 가능한 배포를 일찍 확보하고, 배포에서만 드러나는 문제를 먼저
 만난다([plan.md](./plan.md) 구현 순서 5단계).
 
-- [ ] T055 Cloudflare에 D1을 만든다. **개발자가 직접 할 일**: Cloudflare 계정 만들기와 `npx wrangler login`. 그 뒤 `npx wrangler d1 create pento-escape`(위치는 아시아로 지정)를 실행하고 출력된 `database_id`를 `wrangler.jsonc`에 적는다
-- [ ] T056 배포 D1을 채운다: `npm run db:migrate:remote` → `npm run rooms:generate -- 1000` → `npm run rooms:load:remote` → `npm run rooms:verify:remote`. 확인된 방의 수를 `docs/devlog.md`에 적는다
-- [ ] T057 `package.json`에 `deploy`(`vite build` 뒤 `wrangler deploy`)를 더하고 배포한다. 배포 주소를 `docs/devlog.md`와 `README.md`에 적는다
+- [X] T055 Cloudflare에 D1을 만든다. **개발자가 직접 할 일**: Cloudflare 계정 만들기와 `npx wrangler login`. 그 뒤 `npx wrangler d1 create pento-escape`(위치는 아시아로 지정)를 실행하고 출력된 `database_id`를 `wrangler.jsonc`에 적는다
+- [X] T056 배포 D1을 채운다: `npm run db:migrate:remote` → `npm run rooms:generate -- 1000` → `npm run rooms:load:remote` → `npm run rooms:verify:remote`. 확인된 방의 수를 `docs/devlog.md`에 적는다
+- [X] T057 `package.json`에 `deploy`(`vite build` 뒤 `wrangler deploy`)를 더하고 배포한다. 배포 주소를 `docs/devlog.md`와 `README.md`에 적는다
 - [ ] T058 [quickstart.md](./quickstart.md)의 "배포 뒤 확인" 1~8을 개발 환경 밖의 네트워크에 있는 PC와 휴대폰에서 각각 한다(SC-010). 결과 제출 요청의 CPU 시간, 접속부터 첫 조각까지의 시간(SC-001), 탈출 뒤 내 기록이 바뀔 때까지의 시간(SC-006)을 재서 날짜, 기기, 통과 여부, 문제와 해결과 함께 `docs/devlog.md`에 적는다
 
 **Checkpoint**: 배포 주소에서 핵심 흐름이 끝까지 된다. 이 시점부터 과제의 배포 조건을 만족한다.

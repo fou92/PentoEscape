@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p server",
     "types": "wrangler types server/worker-configuration.d.ts",
     "test": "vitest run",
+    "deploy": "vite build && wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply pento-escape --local",
     "db:migrate:remote": "wrangler d1 migrations apply pento-escape --remote",
     "rooms:generate": "node server/scripts/generateRooms.ts",

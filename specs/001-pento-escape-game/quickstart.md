@@ -3,7 +3,9 @@
 **Date**: 2026-12-07 | **Plan**: [plan.md](./plan.md)
 
 구현이 끝났을 때 이 기능이 처음부터 끝까지 동작함을 확인하는 절차다. 로컬 실행, 테스트, 방 풀
-명령은 User Story 2에서 만들었다. **`npm run deploy`만 아직 없다**(첫 배포 단계에서 만든다).
+명령은 User Story 2에서, `npm run deploy`는 첫 배포 단계에서 만들었다.
+
+배포 주소: <https://pento-escape.fishofuranium92.workers.dev>
 
 ## 준비물
 
@@ -93,7 +95,7 @@ npm test            # 규칙 모듈, 서버 API, 화면 입력·저장 테스트
 ## 배포
 
 ```text
-npx wrangler d1 create pento-escape   # 처음 한 번. 출력된 database_id를 wrangler.jsonc에 적는다
+npx wrangler d1 create pento-escape --location apac   # 처음 한 번. 출력된 database_id를 wrangler.jsonc에 적는다
 npm run db:migrate:remote             # 배포 D1에 테이블 만들기
 npm run rooms:generate -- 1000        # 방 1000개 만들기
 npm run rooms:load:remote             # 배포 D1에 넣기
@@ -102,6 +104,8 @@ npm run deploy                        # 화면 빌드 + wrangler deploy
 ```
 
 - `database_id`는 비밀 값이 아니어서 저장소에 올려도 된다.
+- `database_id`를 적거나 바꾸면 로컬 D1 파일이 새로 만들어져 비어 있다. `npm run db:migrate:local`과
+  `npm run rooms:load:local`을 다시 한다.
 - 규칙 버전을 올린 뒤에는 방 풀을 다시 만들어 올리고 나서 배포한다. 순서가 바뀌면 새 버전의 방이
   없어 `503 NO_ROOM`이 나온다.
 
