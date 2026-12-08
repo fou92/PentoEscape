@@ -370,6 +370,87 @@ button:focus-visible {
   color: var(--warn);
 }
 
+/* ---------- 첫 판 안내 ---------- */
+.guide {
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 20px 24px;
+  border-radius: 14px;
+  border: 2px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.guide::backdrop {
+  background: rgb(8 11 18 / 0.7);
+}
+
+.guide h2 {
+  margin: 0 0 10px;
+  font-size: 1.3rem;
+}
+
+.guide p {
+  margin: 0 0 6px;
+  color: var(--text-dim);
+}
+
+.guide strong {
+  color: var(--text);
+}
+
+.guide-exit {
+  color: var(--exit);
+  font-weight: 700;
+}
+
+.guide-controls {
+  margin: 14px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.guide-row {
+  display: grid;
+  grid-template-columns: 6.5em minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+
+.guide-row dt {
+  font-weight: 700;
+}
+
+.guide-row dd {
+  margin: 0;
+  color: var(--text-dim);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+/* 방법 하나. 줄이 바뀌어도 키와 설명이 떨어지지 않는다. */
+.guide-way {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.guide kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--panel-border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85em;
+  text-align: center;
+}
+
 /* ---------- 안내 한 줄 ---------- */
 .status {
   grid-area: status;
@@ -535,6 +616,32 @@ button:focus-visible {
 
   .overlay-card {
     padding: 14px 18px;
+  }
+
+  /* 낮은 창에서는 안내를 넓고 낮게 펴서 스크롤 없이 보이게 한다. */
+  .guide {
+    width: min(580px, calc(100vw - 24px));
+    padding: 12px 20px;
+  }
+
+  .guide h2 {
+    margin-bottom: 6px;
+    font-size: 1.1rem;
+  }
+
+  .guide p {
+    margin-bottom: 2px;
+    font-size: 0.9rem;
+  }
+
+  .guide-controls {
+    margin-top: 8px;
+    gap: 4px;
+    font-size: 0.9rem;
+  }
+
+  .guide .overlay-actions {
+    margin-top: 8px;
   }
 
   .status {

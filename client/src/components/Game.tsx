@@ -1,11 +1,12 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { landing } from "../../../shared/src/placement.ts";
-import type { Placement } from "../../../shared/src/types.ts";
-import type { IssuedRun } from "../api.ts";
+import type { Placement, RunStatus } from "../../../shared/src/types.ts";
 import { actionForKey } from "../game/input.ts";
-import { createGame, currentPlacement, gameReducer } from "../game/reducer.ts";
+import { createGame, currentPlacement, gameReducer, resumeGame } from "../game/reducer.ts";
 import type { GameState } from "../game/reducer.ts";
+import type { IssuedRun } from "../parse.ts";
 import { Board } from "./Board.tsx";
+import { Guide } from "./Guide.tsx";
 import { Hand } from "./Hand.tsx";
 import { Hud } from "./Hud.tsx";
 import type { StatsView } from "./Hud.tsx";
@@ -28,24 +29,56 @@ function statusLine(game: GameState): { text: string; tone: "info" | "warn" } {
 type Props = {
   /** 서버가 발급한 판. 판이 바뀌면 이 컴포넌트를 새로 만든다(key로 run.id를 준다). */
   run: IssuedRun;
+  /** 이어 하는 판이면 떠나기 전까지의 놓기 기록. 새로 받은 판이면 빈 배열. */
+  initialPlacements: readonly Placement[];
   stats: StatsView;
   save: SaveState;
-  /** 탈출했을 때 그 판의 놓기 기록과 함께 한 번 부른다. */
-  onEscaped: (placements: Placement[]) => void;
+  /** 첫 판 안내를 보여 줄지. */
+  guide: boolean;
+  /**
+   * 판을 시작했을 때와 조각을 놓을 때마다 지금까지의 놓기 기록과 판의 상태를 알린다.
+   * 기기에 저장하고 탈출 결과를 제출하는 일은 App이 한다.
+   */
+  onProgress: (placements: Placement[], status: RunStatus) => void;
   onNewRun: () => void;
   onRetrySave: () => void;
+  onCloseGuide: () => void;
 };
 
+/** 터치가 주된 입력인 기기인가. 키 이름을 숨기는 CSS(@media (hover: none))와 같은 기준이다. */
+function isTouchDevice(): boolean {
+  return typeof window.matchMedia === "function" && window.matchMedia("(hover: none)").matches;
+}
+
 // 판 하나를 플레이하는 화면. 규칙 계산은 모두 shared/의 규칙 모듈이 한다.
-export function Game({ run, stats, save, onEscaped, onNewRun, onRetrySave }: Props) {
-  const [game, dispatch] = useReducer(gameReducer, undefined, () => createGame(run.room, run.seed));
+export function Game({
+  run,
+  initialPlacements,
+  stats,
+  save,
+  guide,
+  onProgress,
+  onNewRun,
+  onRetrySave,
+  onCloseGuide,
+}: Props) {
+  const [game, dispatch] = useReducer(
+    gameReducer,
+    undefined,
+    () => resumeGame(run.room, run.seed, initialPlacements) ?? createGame(run.room, run.seed),
+  );
   const playing = game.run.status === "playing";
-  const escaped = game.run.status === "escaped";
+  const showGuide = guide && playing;
+
+  // 안내가 열려 있는 동안에는 키 입력을 받지 않는다.
+  const guideOpenRef = useRef(showGuide);
+  guideOpenRef.current = showGuide;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       // 브라우저 단축키(Ctrl+W 등)는 건드리지 않는다.
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (guideOpenRef.current) return;
       const action = actionForKey(event.code);
       if (!action) return;
       if (action.type === "drop") {
@@ -60,12 +93,11 @@ export function Game({ run, stats, save, onEscaped, onNewRun, onRetrySave }: Pro
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // 탈출하면 놓기 기록을 넘긴다. 서버에 제출하는 일은 App이 한다.
+  // 놓기 기록은 조각을 놓을 때만 바뀐다. 판을 시작했을 때도 한 번 불린다.
   useEffect(() => {
-    if (escaped) onEscaped(game.placements);
-    // 탈출한 순간에만 부른다. 그 뒤 game.placements는 바뀌지 않는다.
+    onProgress(game.placements, game.run.status);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [escaped]);
+  }, [game.placements]);
 
   const status = statusLine(game);
 
@@ -90,11 +122,13 @@ export function Game({ run, stats, save, onEscaped, onNewRun, onRetrySave }: Pro
         hand={game.run.hand}
         rots={game.rots}
         selected={game.slot}
-        disabled={!playing}
+        disabled={!playing || showGuide}
         onSelect={(slot) => dispatch({ type: "selectSlot", slot })}
       />
 
-      <TouchControls disabled={!playing} onAction={dispatch} />
+      <TouchControls disabled={!playing || showGuide} onAction={dispatch} />
+
+      {showGuide && <Guide touch={isTouchDevice()} onClose={onCloseGuide} />}
     </>
   );
 }

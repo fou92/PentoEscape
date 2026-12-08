@@ -1,14 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RULES_VERSION } from "../../shared/src/run.ts";
-import type { Placement } from "../../shared/src/types.ts";
-import { fetchStats, issueRun, submitResult } from "./api.ts";
-import type { IssuedRun } from "./api.ts";
+import type { Placement, RunStatus } from "../../shared/src/types.ts";
+import { fetchStats, isRetryable, issueRun, submitResult } from "./api.ts";
 import { Game } from "./components/Game.tsx";
 import { Hud } from "./components/Hud.tsx";
 import type { StatsView } from "./components/Hud.tsx";
 import { Notice } from "./components/Notice.tsx";
 import type { SaveState } from "./components/ResultOverlay.tsx";
-import { browserStore, loadPlayerId, savePlayerId } from "./storage.ts";
+import type { IssuedRun } from "./parse.ts";
+import {
+  browserStore,
+  clearCurrentRun,
+  clearPendingResult,
+  loadCurrentRun,
+  loadGuideSeen,
+  loadPendingResult,
+  loadPlayerId,
+  saveCurrentRun,
+  saveGuideSeen,
+  savePendingResult,
+  savePlayerId,
+} from "./storage.ts";
 
 // 판을 받아 오는 과정의 상태.
 type Session =
@@ -17,7 +29,8 @@ type Session =
   | { phase: "error"; kind: "network" | "no-room" | "server" }
   /** 서버의 규칙 버전이 이 화면의 것과 다르다. 새로 고침해야 한다. */
   | { phase: "outdated" }
-  | { phase: "ready"; run: IssuedRun };
+  /** placements는 이어 하는 판이면 떠나기 전까지의 놓기 기록, 새로 받은 판이면 빈 배열이다. */
+  | { phase: "ready"; run: IssuedRun; placements: Placement[] };
 
 const NO_STATS = { escapedTotal: 0, escapedToday: 0, bestPieceCount: null };
 
@@ -27,12 +40,21 @@ const ERROR_TEXT = {
   server: { title: "서버에서 문제가 생겼습니다", text: "잠시 뒤에 다시 시도해 주세요." },
 };
 
-// 서버와 주고받는 일을 맡는다: 판 발급, 탈출 결과 제출, 내 기록.
+/** 기기에 남아 있는 판이 있으면 서버에 묻지 않고 그 판으로 시작한다(FR-020). */
+function initialSession(): Session {
+  const store = browserStore();
+  // 플레이어 식별 값이 없으면 그 판의 결과를 제출할 수 없다. 새 판을 받는다.
+  const saved = loadPlayerId(store) ? loadCurrentRun(store, RULES_VERSION) : null;
+  return saved ? { phase: "ready", run: saved.run, placements: saved.placements } : { phase: "loading" };
+}
+
+// 서버와 기기 저장소를 오가는 일을 맡는다: 판 발급, 이어 하기, 탈출 결과 제출, 내 기록.
 // 닉네임이나 로그인은 없다. 서버가 처음 발급한 식별 값을 기기에 저장해 두고 다음 접속에 보낸다.
 export function App() {
-  const [session, setSession] = useState<Session>({ phase: "loading" });
+  const [session, setSession] = useState<Session>(initialSession);
   const [stats, setStats] = useState<StatsView>("loading");
   const [save, setSave] = useState<SaveState>("idle");
+  const [guide, setGuide] = useState(() => !loadGuideSeen(browserStore()));
 
   const storeRef = useRef(browserStore());
   const playerIdRef = useRef<string | null>(loadPlayerId(storeRef.current));
@@ -40,9 +62,11 @@ export function App() {
   /** 가장 최근에 보낸 발급 요청의 번호. 늦게 도착한 예전 응답을 버리는 데 쓴다. */
   const requestRef = useRef(0);
   /** 지금 화면에 있는 판. */
-  const runIdRef = useRef<string | null>(null);
-  /** 탈출한 판과 그 놓기 기록. 저장에 실패했을 때 다시 보내려고 둔다. */
+  const runRef = useRef<IssuedRun | null>(session.phase === "ready" ? session.run : null);
+  /** 화면에 있는 판이 탈출했으면 그 놓기 기록. 한 판에 한 번만 제출하고, 실패하면 다시 보내는 데 쓴다. */
   const escapedRef = useRef<{ runId: string; placements: Placement[] } | null>(null);
+  /** 기기에 남은 결과를 다시 보내는 중인가. */
+  const flushingRef = useRef(false);
   const startedRef = useRef(false);
 
   const showStats = useCallback((next: StatsView) => {
@@ -61,9 +85,32 @@ export function App() {
     [showStats],
   );
 
+  // 지난 접속에서 저장하지 못한 결과가 기기에 남아 있으면 다시 보낸다.
+  const flushPending = useCallback(async () => {
+    const store = storeRef.current;
+    const playerId = playerIdRef.current;
+    const pending = loadPendingResult(store);
+    if (!playerId || !pending || flushingRef.current) return;
+    // 화면에 있는 판의 결과는 submit이 맡는다.
+    if (escapedRef.current?.runId === pending.runId) return;
+
+    flushingRef.current = true;
+    const result = await submitResult(pending.runId, playerId, pending.placements);
+    flushingRef.current = false;
+
+    if (result.ok) {
+      clearPendingResult(store, pending.runId);
+      if (playerIdRef.current === playerId) showStats(result.value.stats);
+      return;
+    }
+    // 이미 저장됐거나(409) 서버가 받지 않는 결과(404, 422)는 다시 보내도 같다. 지운다.
+    // 서버에 닿지 못했으면 남겨 두고 다음 기회에 다시 보낸다.
+    if (!isRetryable(result)) clearPendingResult(store, pending.runId);
+  }, [showStats]);
+
   const startRun = useCallback(async () => {
     const request = ++requestRef.current;
-    runIdRef.current = null;
+    runRef.current = null;
     escapedRef.current = null;
     setSession({ phase: "loading" });
     setSave("idle");
@@ -75,6 +122,8 @@ export function App() {
     if (!result.ok) {
       const kind = result.kind === "network" ? "network" : result.code === "NO_ROOM" ? "no-room" : "server";
       setSession({ phase: "error", kind });
+      // 내 기록도 읽지 못한 채다. "불러오는 중"으로 남겨 두지 않는다. 다음에 판을 받으면 다시 읽는다.
+      if (statsRef.current === "loading") showStats("unavailable");
       return;
     }
 
@@ -88,8 +137,9 @@ export function App() {
       return;
     }
 
-    runIdRef.current = run.id;
-    setSession({ phase: "ready", run });
+    // 기기에 남아 있던 예전 판은 Game이 새 판을 알려 올 때(handleProgress) 새 판으로 바뀐다.
+    runRef.current = run;
+    setSession({ phase: "ready", run, placements: [] });
 
     if (playerId !== sentPlayerId) {
       // 서버가 새 플레이어를 만들었다. 기록은 비어 있다.
@@ -97,42 +147,61 @@ export function App() {
     } else if (typeof statsRef.current !== "object") {
       void loadStats(playerId);
     }
-  }, [loadStats, showStats]);
+    // 서버에 닿았으니, 남아 있는 결과가 있으면 지금 다시 보낸다.
+    void flushPending();
+  }, [flushPending, loadStats, showStats]);
 
   const submit = useCallback(
     async (runId: string, placements: Placement[]) => {
+      const store = storeRef.current;
       const playerId = playerIdRef.current;
       if (!playerId) return;
       setSave("saving");
       const result = await submitResult(runId, playerId, placements);
-      const stillThisRun = runIdRef.current === runId;
+      const stillThisRun = runRef.current?.id === runId;
 
       if (result.ok) {
+        clearPendingResult(store, runId);
         showStats(result.value.stats);
         if (stillThisRun) setSave("saved");
         return;
       }
       if (result.kind === "server" && result.code === "ALREADY_SAVED") {
         // 앞서 보낸 제출이 서버에는 닿았고 응답만 못 받은 경우다. 저장은 되어 있다.
+        clearPendingResult(store, runId);
         if (stillThisRun) setSave("saved");
         const fresh = await fetchStats(playerId);
         if (fresh.ok) showStats(fresh.value);
         return;
       }
-      if (!stillThisRun) return;
-      // 서버에 닿지 못했거나 서버 쪽 문제(5xx)면 다시 보낼 수 있다. 4xx는 다시 보내도 같다.
-      const retryable = result.kind === "network" || result.status >= 500;
-      setSave(retryable ? "failed" : "rejected");
+      // 다시 보낼 수 있는 실패면 결과를 기기에 남겨 둔다. 아니면 지운다.
+      const retryable = isRetryable(result);
+      if (!retryable) clearPendingResult(store, runId);
+      if (stillThisRun) setSave(retryable ? "failed" : "rejected");
     },
     [showStats],
   );
 
-  const handleEscaped = useCallback(
-    (placements: Placement[]) => {
-      const runId = runIdRef.current;
-      if (!runId || escapedRef.current?.runId === runId) return; // 한 판에 한 번만 제출한다.
-      escapedRef.current = { runId, placements };
-      void submit(runId, placements);
+  // Game이 판을 시작했을 때와 조각을 놓을 때마다 부른다.
+  const handleProgress = useCallback(
+    (placements: Placement[], status: RunStatus) => {
+      const store = storeRef.current;
+      const run = runRef.current;
+      if (!run) return;
+
+      if (status === "playing") {
+        // 탭을 닫아도 이어 할 수 있게 놓을 때마다 저장한다(FR-020).
+        saveCurrentRun(store, run, placements);
+        return;
+      }
+
+      // 끝난 판은 이어 할 것이 없다.
+      clearCurrentRun(store);
+      if (status !== "escaped" || escapedRef.current?.runId === run.id) return; // 한 판에 한 번만 제출한다.
+      escapedRef.current = { runId: run.id, placements };
+      // 응답을 받기 전에 탭이 닫혀도 결과를 잃지 않게, 보내기 전에 먼저 남긴다. 저장되면 지운다.
+      savePendingResult(store, run.id, placements);
+      void submit(run.id, placements);
     },
     [submit],
   );
@@ -142,13 +211,27 @@ export function App() {
     if (escaped) void submit(escaped.runId, escaped.placements);
   }, [submit]);
 
-  // 접속하면 바로 첫 판을 받는다.
+  const closeGuide = useCallback(() => {
+    saveGuideSeen(storeRef.current);
+    setGuide(false);
+  }, []);
+
+  // 접속했을 때 한 번: 이어 할 판이 없으면 새 판을 받고, 남아 있는 결과가 있으면 다시 보낸다.
   useEffect(() => {
     // 개발 모드(StrictMode)는 이 효과를 두 번 돌린다. 판을 두 번 받지 않게 한 번만 시작한다.
     if (startedRef.current) return;
     startedRef.current = true;
-    void startRun();
-  }, [startRun]);
+
+    const playerId = playerIdRef.current;
+    if (runRef.current && playerId) {
+      // 이어 하는 판은 서버 호출 없이 시작됐다. 내 기록만 읽어 온다.
+      void loadStats(playerId);
+      void flushPending();
+    } else {
+      // 새 판을 받은 뒤 startRun이 남은 결과를 다시 보낸다.
+      void startRun();
+    }
+  }, [flushPending, loadStats, startRun]);
 
   if (session.phase === "ready") {
     return (
@@ -156,11 +239,14 @@ export function App() {
         <Game
           key={session.run.id}
           run={session.run}
+          initialPlacements={session.placements}
           stats={stats}
           save={save}
-          onEscaped={handleEscaped}
+          guide={guide}
+          onProgress={handleProgress}
           onNewRun={startRun}
           onRetrySave={retrySave}
+          onCloseGuide={closeGuide}
         />
       </div>
     );

@@ -3,21 +3,14 @@
 // 화면과 API는 같은 주소에서 제공되므로 경로만 쓴다(/api/...).
 // 실패는 예외로 던지지 않고 값으로 돌려준다. 네트워크 실패와 서버의 오류 응답을 구분한다.
 
-import type { Cell, Laser, Placement, Room } from "../../shared/src/types.ts";
-import { isUuid } from "./storage.ts";
+import type { Placement } from "../../shared/src/types.ts";
+import { isCount, isRecord, isUuid, parseIssuedRun } from "./parse.ts";
+import type { IssuedRun } from "./parse.ts";
 
 export type Stats = {
   escapedTotal: number;
   escapedToday: number;
   bestPieceCount: number | null;
-};
-
-/** 서버가 발급한 판. */
-export type IssuedRun = {
-  id: string;
-  seed: number;
-  rulesVersion: number;
-  room: Room;
 };
 
 export type IssueResponse = { playerId: string; run: IssuedRun };
@@ -31,69 +24,21 @@ export type ApiFailure =
 
 export type ApiResult<T> = { ok: true; value: T } | ApiFailure;
 
+/**
+ * 다시 보내면 될 수도 있는 실패인가.
+ * 서버에 닿지 못했거나 서버 쪽 문제(5xx)면 그렇다. 4xx는 다시 보내도 같은 답이 온다.
+ */
+export function isRetryable(failure: ApiFailure): boolean {
+  return failure.kind === "network" || failure.status >= 500;
+}
+
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** 응답을 이 시간 안에 받지 못하면 연결 실패로 본다. */
 const TIMEOUT_MS = 10_000;
 
 // ---------- 응답의 모양 확인 ----------
-// 서버가 준 값도 쓰기 전에 모양을 본다. 깨진 값으로 판을 시작해 화면이 멈추는 일을 막는다.
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0;
-}
-
-function parseCell(value: unknown, width: number, height: number): Cell | null {
-  if (!isRecord(value)) return null;
-  const { x, y } = value;
-  if (!isCount(x) || !isCount(y) || x >= width || y >= height) return null;
-  return { x, y };
-}
-
-function parseLaser(value: unknown): Laser | null {
-  if (!isRecord(value)) return null;
-  const { x, y, dir } = value;
-  if (typeof x !== "number" || !Number.isInteger(x)) return null;
-  if (typeof y !== "number" || !Number.isInteger(y)) return null;
-  if (dir !== "left" && dir !== "right" && dir !== "up" && dir !== "down") return null;
-  return { x, y, dir };
-}
-
-function parseRoom(value: unknown): Room | null {
-  if (!isRecord(value)) return null;
-  const { width, height, rows, lasers } = value;
-  if (!isCount(width) || !isCount(height) || width < 1 || height < 1 || width > 10 || height > 12) return null;
-  if (!Array.isArray(rows) || rows.length !== height) return null;
-  const pattern = new RegExp(`^[#.]{${width}}$`);
-  if (!rows.every((row) => typeof row === "string" && pattern.test(row))) return null;
-  const exit = parseCell(value.exit, width, height);
-  const start = parseCell(value.start, width, height);
-  if (!exit || !start) return null;
-  if (!Array.isArray(lasers)) return null;
-  const parsedLasers: Laser[] = [];
-  for (const item of lasers) {
-    const laser = parseLaser(item);
-    if (!laser) return null;
-    parsedLasers.push(laser);
-  }
-  return { width, height, rows: rows as string[], exit, start, lasers: parsedLasers };
-}
-
-/** 발급된 판의 모양을 확인한다. 깨져 있으면 null. 기기에 저장해 둔 판을 읽을 때도 쓴다. */
-export function parseIssuedRun(value: unknown): IssuedRun | null {
-  if (!isRecord(value)) return null;
-  const { id, seed, rulesVersion } = value;
-  if (!isUuid(id)) return null;
-  if (!isCount(seed) || seed > 4294967295) return null;
-  if (!isCount(rulesVersion)) return null;
-  const room = parseRoom(value.room);
-  if (!room) return null;
-  return { id, seed, rulesVersion, room };
-}
+// 서버가 준 값도 쓰기 전에 모양을 본다(parse.ts).
 
 function parseStats(value: unknown): Stats | null {
   if (!isRecord(value)) return null;

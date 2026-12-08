@@ -163,14 +163,14 @@ namespace, 생성자 매개변수 속성은 쓰지 않는다([research.md](./res
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T059 [P] [US3] `client/tests/storage.test.ts`: `pento.currentRun`(`{run, placements}`)을 저장하고 읽으면 같은 값이다, 읽은 기록을 `replay`한 상태가 떠나기 전 상태와 같다(US3-1), 형식이 깨진 값은 버린다, `run.rulesVersion`이 화면의 `RULES_VERSION`과 다르면 버린다, `pento.pendingResult`(`{runId, placements}`)와 `pento.guideSeen`(`"1"`)을 저장하고 읽는다, 저장소가 꽉 차거나 막혀 예외가 나도 게임은 계속된다
+- [X] T059 [P] [US3] `client/tests/storage.test.ts`: `pento.currentRun`(`{run, placements}`)을 저장하고 읽으면 같은 값이다, 읽은 기록을 `replay`한 상태가 떠나기 전 상태와 같다(US3-1), 형식이 깨진 값은 버린다, `run.rulesVersion`이 화면의 `RULES_VERSION`과 다르면 버린다, `pento.pendingResult`(`{runId, placements}`)와 `pento.guideSeen`(`"1"`)을 저장하고 읽는다, 저장소가 꽉 차거나 막혀 예외가 나도 게임은 계속된다
 
 ### Implementation for User Story 3
 
-- [ ] T060 [US3] `client/src/storage.ts`에 `pento.currentRun`, `pento.pendingResult`, `pento.guideSeen`의 읽기·쓰기·지우기와 형식 검사를 더한다([data-model.md](./data-model.md) 3절)
-- [ ] T061 [US3] `client/src/App.tsx`와 `client/src/game/reducer.ts`: 판을 발급받을 때와 조각을 놓을 때마다 `pento.currentRun`을 저장한다. 접속했을 때 저장된 판이 있으면 서버에 묻지 않고 놓기 기록을 재생해 이어 간다(US3-1, FR-020). 판이 끝나거나 새 판을 시작하면 지운다. 판을 시작한 뒤에는 서버 호출 없이 끝까지 진행된다(US3-3, FR-021)
-- [ ] T062 [US3] `client/src/App.tsx`와 `client/src/components/ResultOverlay.tsx`: 결과 제출에 실패하면 `pento.pendingResult`에 남기고 실패 안내와 다시 보내기 버튼을 보여 준다(Edge Case). 다음에 접속했을 때 남아 있으면 자동으로 한 번 다시 보낸다. 저장에 성공하거나 `409`, `404`, `422`를 받으면 지운다. 제출하지 못한 상태에서도 새 판을 시작할 수 있다
-- [ ] T063 [P] [US3] `client/src/components/Guide.tsx`: `pento.guideSeen`이 없으면 첫 판에서 조작(마우스로 위치 지정, A·D 한 칸 이동, W·Q 회전, Space 드롭, 손패 선택)과 목표(캐릭터를 출구로)를 안내하고, 닫으면 `pento.guideSeen`을 남긴다(US3-4, FR-022). 터치 기기에서는 터치 조작으로 안내한다
+- [X] T060 [US3] `client/src/storage.ts`에 `pento.currentRun`, `pento.pendingResult`, `pento.guideSeen`의 읽기·쓰기·지우기와 형식 검사를 더한다([data-model.md](./data-model.md) 3절)
+- [X] T061 [US3] `client/src/App.tsx`와 `client/src/game/reducer.ts`: 판을 발급받을 때와 조각을 놓을 때마다 `pento.currentRun`을 저장한다. 접속했을 때 저장된 판이 있으면 서버에 묻지 않고 놓기 기록을 재생해 이어 간다(US3-1, FR-020). 판이 끝나거나 새 판을 시작하면 지운다. 판을 시작한 뒤에는 서버 호출 없이 끝까지 진행된다(US3-3, FR-021)
+- [X] T062 [US3] `client/src/App.tsx`와 `client/src/components/ResultOverlay.tsx`: 결과 제출에 실패하면 `pento.pendingResult`에 남기고 실패 안내와 다시 보내기 버튼을 보여 준다(Edge Case). 다음에 접속했을 때 남아 있으면 자동으로 한 번 다시 보낸다. 저장에 성공하거나 `409`, `404`, `422`를 받으면 지운다. 제출하지 못한 상태에서도 새 판을 시작할 수 있다
+- [X] T063 [P] [US3] `client/src/components/Guide.tsx`: `pento.guideSeen`이 없으면 첫 판에서 조작(마우스로 위치 지정, A·D 한 칸 이동, W·Q 회전, Space 드롭, 손패 선택)과 목표(캐릭터를 출구로)를 안내하고, 닫으면 `pento.guideSeen`을 남긴다(US3-4, FR-022). 터치 기기에서는 터치 조작으로 안내한다
 - [ ] T064 [US3] 브라우저에서 User Story 3의 인수 시나리오 1~4와 [quickstart.md](./quickstart.md)의 V9, V10, V11을 확인하고(SC-008), 배포한 뒤 배포 주소에서도 V9를 확인한다. 결과를 `docs/devlog.md`에 적는다
 
 **Checkpoint**: 탭을 닫았다 열어도 판이 이어지고, 끊긴 상태에서 탈출한 판도 나중에 저장된다.

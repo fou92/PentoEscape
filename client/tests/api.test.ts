@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fetchStats, issueRun, parseIssuedRun, submitResult } from "../src/api.ts";
+import { fetchStats, isRetryable, issueRun, submitResult } from "../src/api.ts";
+import { parseIssuedRun } from "../src/parse.ts";
 import { FIXTURE_ROOM, FIXTURE_SEED } from "../src/game/fixtureRoom.ts";
 
 const PLAYER = "0b0f7a3e-6f0d-4c58-9d0a-3d2a4c1e9b11";
@@ -108,6 +109,27 @@ describe("결과 제출", () => {
 
   it("네트워크가 끊겨 있으면 network 실패다", async () => {
     expect(await submitResult(RUN, PLAYER, placements, failingFetch)).toEqual({ ok: false, kind: "network" });
+  });
+});
+
+describe("다시 보낼 수 있는 실패인가", () => {
+  it("서버에 닿지 못했거나 5xx면 다시 보낼 수 있다", () => {
+    expect(isRetryable({ ok: false, kind: "network" })).toBe(true);
+    expect(isRetryable({ ok: false, kind: "server", status: 500, code: "INTERNAL" })).toBe(true);
+    expect(isRetryable({ ok: false, kind: "server", status: 502, code: "UNKNOWN" })).toBe(true);
+    expect(isRetryable({ ok: false, kind: "server", status: 503, code: "UNKNOWN" })).toBe(true);
+  });
+
+  it("4xx는 다시 보내도 같은 답이므로 다시 보내지 않는다", () => {
+    for (const [status, code] of [
+      [400, "INVALID_BODY"],
+      [404, "RUN_NOT_FOUND"],
+      [409, "ALREADY_SAVED"],
+      [422, "NOT_ESCAPED"],
+      [422, "RULES_VERSION_MISMATCH"],
+    ] as const) {
+      expect(isRetryable({ ok: false, kind: "server", status, code })).toBe(false);
+    }
   });
 });
 

@@ -86,6 +86,22 @@ function refit(state: GameState): GameState {
   return { ...state, x };
 }
 
+/**
+ * 놓기 기록을 처음부터 다시 적용해 그 시점의 화면 상태를 만든다. 떠났다가 돌아온 판을 이어 할 때 쓴다.
+ * 상태를 통째로 저장하지 않고 기록을 다시 적용하므로, 이어 한 판과 한 번에 한 판이 같은 경로로 만들어진다.
+ * 적용할 수 없는 기록이면 null이다.
+ */
+export function resumeGame(room: Room, seed: number, placements: readonly Placement[]): GameState | null {
+  let run = createRun(room, seed);
+  for (const placement of placements) {
+    const result = applyPlacement(room, seed, run, placement);
+    if (!result.ok) return null;
+    run = result.state;
+  }
+  // 걷는 연출 없이(path는 빈 채로) 캐릭터를 마지막 위치에 둔다.
+  return refit({ ...createGame(room, seed), placements: [...placements], run });
+}
+
 export function gameReducer(state: GameState, action: GameAction): GameState {
   if (action.type === "start") return createGame(action.room, action.seed);
 

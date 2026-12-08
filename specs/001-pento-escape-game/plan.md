@@ -140,7 +140,7 @@ client/
 ├── index.html
 ├── src/
 │   ├── main.tsx
-│   ├── App.tsx              # 서버와 주고받기: 판 발급, 결과 제출, 내 기록
+│   ├── App.tsx              # 서버·기기 저장소와 주고받기: 판 발급, 이어 하기, 결과 제출과 다시 보내기, 내 기록
 │   ├── game/
 │   │   ├── reducer.ts       # 입력 → 상태 (규칙 모듈 호출)
 │   │   ├── fixtureRoom.ts   # 준비된 방 하나 (US1 확인과 테스트용)
@@ -155,7 +155,8 @@ client/
 │   │   ├── ResultOverlay.tsx# 탈출·실패 화면, 저장 결과, 다시 보내기
 │   │   └── Guide.tsx        # 첫 판 안내
 │   ├── api.ts               # 서버 호출
-│   ├── storage.ts           # localStorage 읽기·쓰기와 형식 확인
+│   ├── parse.ts             # 서버 응답과 기기 저장소 값의 모양 확인 (구현 중 추가)
+│   ├── storage.ts           # localStorage 읽기·쓰기
 │   └── styles.css
 └── tests/                   # 입력 처리, 기기 저장·복원 테스트
 
