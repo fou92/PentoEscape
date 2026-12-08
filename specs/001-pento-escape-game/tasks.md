@@ -217,9 +217,24 @@ FR-007, FR-009를 먼저 고쳤다.
 - [X] T069 [US4] `shared/src/generator.ts`에 레이저 옵션을 더한다. 방의 30%에 발사기 하나를 벽이나 방 바깥 경계에 둔다. 두는 자리의 조건은 [data-model.md](./data-model.md)의 "생성기가 레이저를 두는 자리"를 따른다. 시작 칸은 광선이 지나지 않아야 한다. `shared/tests/generator.test.ts`에 이 조건의 테스트를 더한다. `server/scripts/generateRooms.ts`가 `has_laser`를 채우게 한다
 - [X] T070 [US4] `client/src/components/Board.tsx`에 발사기와 광선이 지나는 칸을 그린다. 블록에 막혀 짧아지면 바로 바뀐다(US4-1, FR-024). 미리보기 단계에서는 광선을 바꾸지 않는다. 광선이 남아 있는 동안 `client/src/components/Game.tsx`의 안내 한 줄에 광선의 뜻을 알린다. `client/src/parse.ts`는 발사기가 방 안이나 방 바로 바깥에 있는지 확인한다
 - [X] T071 [US4] 새 규칙 버전의 방 풀을 만들어 로컬에 넣고 확인한다(`rooms:generate -- 1000` → `rooms:load:local` → `rooms:verify:local`). 레이저 방의 수와 풀이를 찾은 비율을 `docs/devlog.md`에 적는다(FR-025)
-- [ ] T072 [US4] 배포한다. 순서는 `rooms:load:remote` → `rooms:verify:remote` → `npm run deploy`다(순서가 바뀌면 새 버전의 방이 없어 `503 NO_ROOM`이 난다). 배포 주소에서 User Story 4의 인수 시나리오 1~5와 [quickstart.md](./quickstart.md)의 V14, 레이저 판의 결과 저장을 확인하고 `docs/devlog.md`에 적는다
+- [X] T072 [US4] 배포한다. 순서는 `rooms:load:remote` → `rooms:verify:remote` → `npm run deploy`다(순서가 바뀌면 새 버전의 방이 없어 `503 NO_ROOM`이 난다). 배포 주소에서 User Story 4의 인수 시나리오 1~5와 [quickstart.md](./quickstart.md)의 V14, 레이저 판의 결과 저장을 확인하고 `docs/devlog.md`에 적는다
 
 **Checkpoint**: 레이저가 있는 판이 발급되고, 규칙대로 동작하며, 결과가 저장된다.
+
+---
+
+## Phase 7.5: 추가 요구 - 다음 조각 미리보기, 캐릭터 이동 미리보기, 방 난이도 상향 (2026-12-09)
+
+**Goal**: 플레이테스트 피드백 반영. 다음 조각 3개 미리보기, 조각을 놓았을 때 캐릭터가 이동할 예상 위치·경로
+미리보기, 방 난이도 상향(방 크기 8~10×10~12, 출구 맨 위 2줄, 높이 차 6 이상, 장애물 1~2개, 레이저 50%/1~2개,
+풀이 길이 5개 이상). [spec.md](./spec.md)와 [data-model.md](./data-model.md)를 먼저 고쳤다.
+
+- [X] T092 [P] `shared/src/bag.ts`에 `upcomingPieces(seed, drawn, count)`를 더하고 `shared/tests/bag.test.ts`에 테스트를 쓴다
+- [X] T093 `shared/src/generator.ts`의 방 크기(8~10×10~12), 출구 위치(위 2줄), 시작 높이 차(6칸 이상), 턱·떠 있는 벽(각 1~2개), 레이저(50%, 1~2개)를 조정하고 `shared/tests/generator.test.ts`를 맞춘다
+- [X] T094 `client/src/components/Hand.tsx`, `Game.tsx`, `styles.css`에 다음 조각 3개 미리보기를 더한다(US1-22, FR-010)
+- [X] T095 `client/src/components/Board.tsx`, `Game.tsx`, `styles.css`에 조각을 놓았을 때 캐릭터가 이동할 예상 위치와 경로 미리보기를 더한다(US1-23, FR-009)
+- [X] T096 `server/scripts/generateRooms.ts`, `server/src/rooms.ts`, `server/tests/helpers/testEnv.ts`의 풀이 길이 하한을 5로 올리고, 기존 미참조 쉬운 방을 정리한 뒤 새 방 풀을 만들어 로컬·배포 D1에 반영·검증한다(T079)
+- [X] T097 배포 후 동작을 확인하고 변경 내용과 측정 결과를 `docs/devlog.md`에 적는다
 
 ---
 
@@ -248,13 +263,13 @@ FR-007, FR-009를 먼저 고쳤다.
 **Purpose**: 측정, 조정, 그리고 과제 제출물.
 
 - [ ] T078 [quickstart.md](./quickstart.md)의 "재서 기록할 값"을 모두 잰다: SC-001(접속 → 첫 조각), SC-002(처음 보는 사람의 첫 탈출, 다른 사람에게 설명 없이 시켜 본다), SC-003(한 판의 길이), SC-006, SC-009(입력 반응). 기준에 안 맞는 항목과 조치를 `docs/devlog.md`에 적는다
-- [ ] T079 SC-002나 SC-003이 기준에서 벗어나면 `server/scripts/generateRooms.ts`의 `solution_length` 하한·상한이나 `shared/src/generator.ts`의 방 크기를 고친다. 바꾸는 값이 [spec.md](./spec.md)의 Assumptions와 다르면 스펙을 먼저 고친다. 방 풀을 다시 만들어 올린다
+- [X] T079 SC-002나 SC-003이 기준에서 벗어나면 `server/scripts/generateRooms.ts`의 `solution_length` 하한·상한이나 `shared/src/generator.ts`의 방 크기를 고친다. 바꾸는 값이 [spec.md](./spec.md)의 Assumptions와 다르면 스펙을 먼저 고친다. 방 풀을 다시 만들어 올린다
 - [ ] T080 [quickstart.md](./quickstart.md)의 "직접 확인하는 시나리오" V1~V14와 "잘못된 제출 확인"을 배포 주소에서 처음부터 끝까지 다시 하고, [quickstart.md](./quickstart.md)의 명령이 실제 스크립트 이름과 같은지 맞춘다
-- [ ] T081 [P] `README.md`를 쓴다: 무엇을 하는 서비스인지, 배포 주소, 로컬 실행 방법, 폴더 구조, 문서 위치
-- [ ] T082 [P] 기획 문서 `docs/prd.md`를 쓴다: 문제(큐 대기 시간), 대상 사용자, 핵심 기능과 범위, 범위에서 뺀 것(랭킹, 닉네임)과 이유. [spec.md](./spec.md)와 `docs/devlog.md`의 내용에서 가져온다
-- [ ] T083 [P] 스터디 문서 `docs/study.md`를 쓴다. 항목마다 "몰랐던 것 → 공부한 자료·방법 → 적용과 결과" 형식이다. `docs/devlog.md`의 "스터디 문서에 옮길 후보"와 구현 중 막혔던 문제에서 가져온다
-- [ ] T084 회고 문서 `docs/retrospective.md`를 쓴다: 스펙이 바뀐 지점과 이유, 막혔던 문제와 해결, 측정 결과, 다시 한다면 다르게 할 것. `docs/devlog.md`를 근거로 한다
-- [ ] T085 발표 자료 `docs/presentation.pptx`를 만든다. 순서는 문제와 기획 → 설계와 스펙 → 배포 서비스 시연 → 변경과 회고다. T082~T084가 끝난 뒤에 한다
+- [X] T081 [P] `README.md`를 쓴다: 무엇을 하는 서비스인지, 배포 주소, 로컬 실행 방법, 폴더 구조, 문서 위치
+- [X] T082 [P] 기획 문서 `docs/prd.md`를 쓴다: 문제(큐 대기 시간), 대상 사용자, 핵심 기능과 범위, 범위에서 뺀 것(랭킹, 닉네임)과 이유. [spec.md](./spec.md)와 `docs/devlog.md`의 내용에서 가져온다
+- [X] T083 [P] 스터디 문서 `docs/study.md`를 쓴다. 항목마다 "몰랐던 것 → 공부한 자료·방법 → 적용과 결과" 형식이다. `docs/devlog.md`의 "스터디 문서에 옮길 후보"와 구현 중 막혔던 문제에서 가져온다
+- [X] T084 회고 문서 `docs/retrospective.md`를 쓴다: 스펙이 바뀐 지점과 이유, 막혔던 문제와 해결, 측정 결과, 다시 한다면 다르게 할 것. `docs/devlog.md`를 근거로 한다
+- [X] T085 발표 자료 `docs/presentation.pptx`를 만든다. 순서는 문제와 기획 → 설계와 스펙 → 배포 서비스 시연 → 변경과 회고다. T082~T084가 끝난 뒤에 한다
 
 ---
 
