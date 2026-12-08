@@ -4,22 +4,65 @@
 
 import { moveCharacter } from "./character.ts";
 import { emptyBlocks } from "./grid.ts";
+import { beamMask, laserBeam } from "./laser.ts";
 import { createRng } from "./rng.ts";
-import type { Cell, Room } from "./types.ts";
+import type { Cell, Laser, Room } from "./types.ts";
 
 export type GenerateOptions = {
-  /** 레이저를 넣을지. User Story 4에서 쓴다. 지금은 값과 상관없이 레이저가 없다. */
+  /** true면 방의 일부(LASER_RATE)에 레이저 하나를 둔다. 기본은 레이저 없음. */
   lasers?: boolean;
 };
 
 /** 출구나 시작 칸을 고를 때 무작위로 찔러 보는 횟수. */
 const PICK_TRIES = 30;
+/** 레이저 옵션을 줬을 때 레이저를 두는 방의 비율. */
+const LASER_RATE = 0.3;
+/** 광선의 최소 길이(칸). 이보다 짧은 자리에는 레이저를 두지 않는다. */
+const MIN_BEAM_LENGTH = 2;
+
+/**
+ * 레이저를 둘 수 있는 자리를 모두 구한다. 캐릭터가 출구로 가려면 건너야 하는 줄이나 열만 고른다.
+ * - 가로: 출구보다 아래이고 시작 칸보다 위인 줄. 왼쪽 끝이나 오른쪽 끝에서 쏜다.
+ * - 세로: 시작 칸의 열과 출구의 열 사이의 열. 바닥에서 위로 쏜다.
+ * 발사기는 그 줄(열)의 끝이 벽이면 벽이 끝나는 칸에, 빈칸이면 방 바로 바깥에 둔다.
+ */
+function laserCandidates(room: Room): { horizontal: Laser[]; vertical: Laser[] } {
+  const { width, height, exit, start } = room;
+  const isWallAt = (x: number, y: number): boolean => room.rows[y][x] === "#";
+  const blocks = emptyBlocks(room);
+  const longEnough = (laser: Laser): boolean => laserBeam(room, blocks, laser).length >= MIN_BEAM_LENGTH;
+
+  const horizontal: Laser[] = [];
+  for (let y = exit.y + 1; y < start.y; y++) {
+    // 왼쪽 끝에서 이어지는 벽의 칸 수. 0이면 발사기는 방 바깥(x = -1)이다.
+    let left = 0;
+    while (left < width && isWallAt(left, y)) left++;
+    const fromLeft: Laser = { x: left - 1, y, dir: "right" };
+    if (longEnough(fromLeft)) horizontal.push(fromLeft);
+
+    let right = 0;
+    while (right < width && isWallAt(width - 1 - right, y)) right++;
+    const fromRight: Laser = { x: width - right, y, dir: "left" };
+    if (longEnough(fromRight)) horizontal.push(fromRight);
+  }
+
+  const vertical: Laser[] = [];
+  for (let x = Math.min(start.x, exit.x) + 1; x < Math.max(start.x, exit.x); x++) {
+    // 바닥에서 이어지는 벽의 칸 수. 0이면 발사기는 방 바로 아래(y = height)다.
+    let floor = 0;
+    while (floor < height && isWallAt(x, height - 1 - floor)) floor++;
+    const fromFloor: Laser = { x, y: height - floor, dir: "up" };
+    if (longEnough(fromFloor)) vertical.push(fromFloor);
+  }
+
+  return { horizontal, vertical };
+}
 
 /**
  * 시드에서 방을 만든다. 같은 시드는 언제나 같은 방을 만든다.
  * 출구와 시작 칸의 조건을 못 맞추거나, 조각 없이도 탈출되는 방이면 null이다.
  */
-export function generateRoom(seed: number, _options: GenerateOptions = {}): Room | null {
+export function generateRoom(seed: number, options: GenerateOptions = {}): Room | null {
   const rng = createRng(seed);
   const range = (lo: number, hi: number): number => lo + rng.int(hi - lo + 1);
   const chance = (p: number): boolean => rng.next() / 4294967296 < p;
@@ -94,9 +137,21 @@ export function generateRoom(seed: number, _options: GenerateOptions = {}): Room
   }
   const room: Room = { width, height, rows, exit, start, lasers: [] };
 
+  // 레이저. 난수는 벽, 출구, 시작 칸을 다 정한 뒤에 쓴다.
+  // 그래서 레이저를 두지 않은 방은 옵션 없이 만든 방과 같다.
+  if (options.lasers && chance(LASER_RATE)) {
+    const { horizontal, vertical } = laserCandidates(room);
+    // 가로와 세로를 반반으로 고르되, 한쪽에 둘 자리가 없으면 다른 쪽에서 고른다.
+    const preferHorizontal = chance(0.5);
+    const first = preferHorizontal ? horizontal : vertical;
+    const second = preferHorizontal ? vertical : horizontal;
+    const from = first.length > 0 ? first : second;
+    if (from.length > 0) room.lasers = [from[rng.int(from.length)]];
+  }
+
   // 조각을 하나도 놓지 않고 탈출되는 방은 쓰지 않는다.
-  const noBeam = new Array<boolean>(width * height).fill(false);
-  if (moveCharacter(room, emptyBlocks(room), noBeam, start).escaped) return null;
+  const blocks = emptyBlocks(room);
+  if (moveCharacter(room, blocks, beamMask(room, blocks), start).escaped) return null;
 
   return room;
 }

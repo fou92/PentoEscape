@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateRoom, shapeHash } from "../src/generator.ts";
+import { emptyBlocks } from "../src/grid.ts";
+import { laserBeam } from "../src/laser.ts";
 import { createRun } from "../src/run.ts";
 import type { Room } from "../src/types.ts";
 
@@ -68,8 +70,101 @@ describe("방 만들기", () => {
     }
   });
 
-  it("이 단계에서는 레이저가 없다", () => {
+  it("레이저 옵션을 주지 않으면 레이저가 없다", () => {
     for (const { room } of rooms) expect(room.lasers).toEqual([]);
+  });
+});
+
+describe("레이저가 있는 방 만들기 (User Story 4)", () => {
+  // 시드 1~1000을 레이저 옵션으로 만든 방.
+  const made: { seed: number; room: Room }[] = [];
+  for (let seed = 1; seed <= 1000; seed++) {
+    const room = generateRoom(seed, { lasers: true });
+    if (room) made.push({ seed, room });
+  }
+  const laserRooms = made.filter(({ room }) => room.lasers.length > 0);
+
+  it("같은 시드는 같은 방을 만든다", () => {
+    for (const seed of [0, 1, 2, 77, 20261207, 4294967295]) {
+      expect(generateRoom(seed, { lasers: true })).toEqual(generateRoom(seed, { lasers: true }));
+    }
+  });
+
+  it("방의 30%쯤에 레이저가 하나 있다", () => {
+    const share = laserRooms.length / made.length;
+    expect(share).toBeGreaterThan(0.22);
+    expect(share).toBeLessThan(0.38);
+    for (const { room } of laserRooms) expect(room.lasers).toHaveLength(1);
+  });
+
+  it("가로 광선과 세로 광선이 모두 나온다", () => {
+    const dirs = new Set(laserRooms.map(({ room }) => room.lasers[0].dir));
+    expect([...dirs].sort()).toEqual(["left", "right", "up"]);
+  });
+
+  it("발사기는 방 안의 벽 칸이거나 방 바로 바깥에 있고, 바로 다음 칸은 빈칸이다", () => {
+    for (const { seed, room } of laserRooms) {
+      const { x, y, dir } = room.lasers[0];
+      const inside = x >= 0 && x < room.width && y >= 0 && y < room.height;
+      if (inside) {
+        expect(room.rows[y][x], `시드 ${seed}`).toBe("#");
+      } else if (dir === "right") {
+        expect(x).toBe(-1);
+      } else if (dir === "left") {
+        expect(x).toBe(room.width);
+      } else {
+        expect(y).toBe(room.height);
+      }
+      const nx = x + (dir === "right" ? 1 : dir === "left" ? -1 : 0);
+      const ny = y + (dir === "up" ? -1 : 0);
+      expect(room.rows[ny][nx], `시드 ${seed}`).toBe(".");
+    }
+  });
+
+  it("광선은 2칸 이상이고 시작 칸과 출구 칸을 지나지 않는다", () => {
+    for (const { seed, room } of laserRooms) {
+      const beam = laserBeam(room, emptyBlocks(room), room.lasers[0]);
+      expect(beam.length, `시드 ${seed}`).toBeGreaterThanOrEqual(2);
+      expect(beam).not.toContainEqual(room.start);
+      expect(beam).not.toContainEqual(room.exit);
+    }
+  });
+
+  it("가로 광선은 출구와 시작 칸 사이의 줄에, 세로 광선은 두 칸 사이의 열에 있다", () => {
+    for (const { seed, room } of laserRooms) {
+      const { x, y, dir } = room.lasers[0];
+      if (dir === "up") {
+        expect(x, `시드 ${seed}`).toBeGreaterThan(Math.min(room.start.x, room.exit.x));
+        expect(x, `시드 ${seed}`).toBeLessThan(Math.max(room.start.x, room.exit.x));
+      } else {
+        expect(y, `시드 ${seed}`).toBeGreaterThan(room.exit.y);
+        expect(y, `시드 ${seed}`).toBeLessThan(room.start.y);
+      }
+    }
+  });
+
+  it("조각 없이 탈출되는 방은 나오지 않는다", () => {
+    // 처음부터 실패인 방(출구가 벽에 둘러싸인 방 등)은 나올 수 있다. 그런 방은 풀이가 없어 풀에 들어가지 않는다.
+    for (const { seed, room } of made) {
+      expect(createRun(room, seed).status).not.toBe("escaped");
+    }
+  });
+
+  it("레이저를 두지 않은 방은 옵션 없이 만든 방과 같다", () => {
+    let compared = 0;
+    for (const { seed, room } of made) {
+      if (room.lasers.length > 0) continue;
+      expect(room).toEqual(generateRoom(seed));
+      compared++;
+    }
+    expect(compared).toBeGreaterThan(500);
+  });
+
+  it("레이저를 둔 방은 레이저만 빼면 옵션 없이 만든 방과 같거나, 옵션 없이는 조각 없이 탈출되어 버려진 방이다", () => {
+    for (const { seed, room } of laserRooms) {
+      const plain = generateRoom(seed);
+      if (plain) expect({ ...room, lasers: [] }).toEqual(plain);
+    }
   });
 });
 

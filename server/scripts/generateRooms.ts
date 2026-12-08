@@ -43,6 +43,10 @@ function main(): void {
   let unsolved = 0;
   let tooShort = 0;
   let duplicate = 0;
+  // 레이저 방: 만든 수, 풀이를 찾은 수, 풀에 넣은 수.
+  let laserMade = 0;
+  let laserSolved = 0;
+  let laserKept = 0;
 
   while (shapes.size < wanted) {
     if (tried >= wanted * MAX_TRIES_PER_ROOM) {
@@ -54,16 +58,19 @@ function main(): void {
     seeds.add(seed);
     tried++;
 
-    const room = generateRoom(seed);
+    const room = generateRoom(seed, { lasers: true });
     if (!room) {
       noRoom++;
       continue;
     }
+    const hasLaser = room.lasers.length > 0;
+    if (hasLaser) laserMade++;
     const solution = solve(room, seed);
     if (!solution) {
       unsolved++;
       continue;
     }
+    if (hasLaser) laserSolved++;
     // 풀이를 처음부터 재생해 정말 탈출하는지 확인한다. 서버가 결과를 확인할 때와 같은 함수다.
     const check = replay(room, seed, solution);
     if (check.status !== "escaped") {
@@ -79,6 +86,7 @@ function main(): void {
       continue;
     }
     shapes.add(hash);
+    if (hasLaser) laserKept++;
     lengths.set(solution.length, (lengths.get(solution.length) ?? 0) + 1);
 
     lines.push(
@@ -110,6 +118,10 @@ function main(): void {
   console.log(`  풀이를 못 찾음    ${unsolved}`);
   console.log(`  풀이가 너무 짧음  ${tooShort} (${MIN_SOLUTION_LENGTH}개 미만)`);
   console.log(`  모양이 겹침       ${duplicate}`);
+  console.log(`레이저 방           ${laserKept}개 (만든 방의 ${((laserKept / shapes.size) * 100).toFixed(1)}%)`);
+  console.log(
+    `  풀이를 찾은 비율  ${laserMade === 0 ? "-" : ((laserSolved / laserMade) * 100).toFixed(1) + "%"} (${laserSolved}/${laserMade})`,
+  );
   console.log(`걸린 시간           ${(elapsed / 1000).toFixed(1)}초 (시드 하나당 ${(elapsed / tried).toFixed(0)}ms, 방 하나당 ${(elapsed / shapes.size).toFixed(0)}ms)`);
   console.log("풀이 길이 분포");
   for (const length of [...lengths.keys()].sort((a, b) => a - b)) {

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { getPlatformProxy } from "wrangler";
 import { generateRoom, shapeHash } from "../../../shared/src/generator.ts";
-import { RULES_VERSION } from "../../../shared/src/run.ts";
+import { RULES_VERSION, replay } from "../../../shared/src/run.ts";
 import { solve } from "../../../shared/src/solver.ts";
 import type { Placement, Room } from "../../../shared/src/types.ts";
 
@@ -43,6 +43,29 @@ export function makeTestRooms(n: number): TestRoom[] {
   }
   if (rooms.length < n) throw new Error("시험용 방을 다 만들지 못했다");
   return rooms;
+}
+
+export type LaserTestRoom = TestRoom & {
+  /** 같은 방에서 레이저만 뺐을 때의 풀이. 레이저가 있는 방에서는 탈출하지 못한다. */
+  solutionWithoutLaser: Placement[];
+};
+
+/**
+ * 레이저가 있는 시험용 방 하나. 레이저를 무시하면 탈출하지만 레이저가 있으면 탈출하지 못하는 기록도 함께 준다.
+ * 서버가 레이저 규칙으로 결과를 확인하는지 보는 데 쓴다.
+ */
+export function makeLaserTestRoom(): LaserTestRoom {
+  for (let seed = 1; seed < 3000; seed++) {
+    const room = generateRoom(seed, { lasers: true });
+    if (!room || room.lasers.length === 0) continue;
+    const solution = solve(room, seed);
+    if (!solution || solution.length < 3) continue;
+    const solutionWithoutLaser = solve({ ...room, lasers: [] }, seed);
+    if (!solutionWithoutLaser) continue;
+    if (replay(room, seed, solutionWithoutLaser).status === "escaped") continue;
+    return { seed, room, solution, solutionWithoutLaser };
+  }
+  throw new Error("레이저가 있는 시험용 방을 만들지 못했다");
 }
 
 /** 방을 rooms 테이블에 넣는다. */

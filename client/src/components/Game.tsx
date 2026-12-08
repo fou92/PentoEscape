@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef } from "react";
+import { beamCells } from "../../../shared/src/laser.ts";
 import { landing } from "../../../shared/src/placement.ts";
 import { failureAfter } from "../../../shared/src/run.ts";
 import type { FailReason, Placement, RunStatus } from "../../../shared/src/types.ts";
@@ -22,7 +23,8 @@ const FAIL_WARNING: Record<FailReason, string> = {
   "no-moves": "이대로 놓으면 다음 조각을 놓을 곳이 없어 실패합니다.",
 };
 
-// 방 아래에 한 줄로 보여 주는 안내. 놓을 수 없음(FR-011)과 놓으면 실패한다는 경고(FR-009)가 여기에 나온다.
+// 방 아래에 한 줄로 보여 주는 안내. 놓을 수 없음(FR-011), 놓으면 실패한다는 경고(FR-009),
+// 레이저 광선의 뜻(FR-024)이 여기에 나온다.
 function statusLine(game: GameState, fail: FailReason | null): { text: string; tone: "info" | "warn" } {
   if (game.run.status !== "playing") return { text: "", tone: "info" };
   if (game.notice === "cannot-place") {
@@ -31,6 +33,10 @@ function statusLine(game: GameState, fail: FailReason | null): { text: string; t
   const preview = landing(game.room, game.run, currentPlacement(game));
   if (!preview) return { text: "이 자리에는 놓을 수 없습니다.", tone: "warn" };
   if (fail) return { text: FAIL_WARNING[fail], tone: "warn" };
+  // 광선이 남아 있는 동안에는 광선의 뜻을 알려 준다(FR-024).
+  if (game.room.lasers.length > 0 && beamCells(game.room, game.run).length > 0) {
+    return { text: "레이저는 캐릭터가 못 지나갑니다. 조각으로 막으세요.", tone: "info" };
+  }
   return { text: "한 칸 높이의 계단을 쌓아 캐릭터를 출구로 보내세요.", tone: "info" };
 }
 

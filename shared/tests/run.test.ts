@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { pieceAt } from "../src/bag.ts";
+import { beamCells } from "../src/laser.ts";
+import { landing } from "../src/placement.ts";
 import { PIECE_NAMES, distinctRotations, orientation } from "../src/pieces.ts";
 import { RULES_VERSION, applyPlacement, createRun, failureAfter, hasAnyMove, replay } from "../src/run.ts";
-import type { Placement, RunState } from "../src/types.ts";
+import type { Laser, Placement, RunState } from "../src/types.ts";
 import { FIXTURE_ROOM, FIXTURE_SEED } from "../../client/src/game/fixtureRoom.ts";
 import { blocksToArt, roomFromArt, stateFromArt } from "./helpers/room.ts";
 
@@ -317,6 +319,140 @@ describe("출구로 가는 길이 막히면 실패한다", () => {
         }
       }
     }
+  });
+});
+
+describe("레이저가 있는 판 (User Story 4)", () => {
+  const UPRIGHT = distinctRotations(I).find((rot) => orientation(I, rot).width === 1)!;
+  const FLAT = distinctRotations(I).find((rot) => orientation(I, rot).width === 5)!;
+
+  // 평평한 바닥에 빈 줄이 일곱. 세로 I(다섯 칸)를 세워도 위로 두 칸이 남아 길이 막히지 않는다.
+  const ROOM = [
+    "......E",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    "S......",
+    "#######",
+  ];
+  // 바닥의 (3, 7) 벽 칸에서 위로 쏘는 레이저. 3열 전체가 광선이다.
+  const COLUMN_3: Laser = { x: 3, y: 7, dir: "up" };
+  const columnBeam = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({ x: 3, y: from + i }));
+
+  it("판을 시작하면 캐릭터는 광선 앞에서 멈추고 판은 계속된다 (US4-2)", () => {
+    const { room } = roomFromArt(ROOM, [COLUMN_3]);
+    const run = createRun(room, 1);
+    expect(run.character).toEqual({ x: 2, y: 6 });
+    // 광선에 가로막혀 있어도 길이 막힌 것은 아니다. 조각으로 끊을 수 있다.
+    expect(run.status).toBe("playing");
+    expect(beamCells(room, run)).toEqual(columnBeam(0, 6));
+  });
+
+  it("레이저가 없는 같은 방에서는 출구 열까지 걸어간다 (비교 기준)", () => {
+    const { room } = roomFromArt(ROOM);
+    expect(createRun(room, 1).character).toEqual({ x: 6, y: 6 });
+  });
+
+  it("조각을 광선 위에 놓으면 블록 뒤쪽 광선이 사라지고 캐릭터가 지나간다 (US4-3, US4-4)", () => {
+    const { room, state } = stateFromArt(ROOM, [I, T, X], [COLUMN_3]);
+    // 가로로 눕힌 I를 바닥의 1~5열에 놓는다. (3, 6)이 블록이 되어 광선이 발사기 바로 앞에서 막힌다.
+    const result = applyPlacement(room, 1, state, { slot: 0, rot: FLAT, x: 1 });
+    if (!result.ok) throw new Error(result.reason);
+    expect(beamCells(room, result.state)).toEqual([]);
+    // 캐릭터는 블록 위로 올라 전에 광선이 있던 (3, 5)를 지나, 블록 위에서 출구와 가장 가까운 칸까지 간다.
+    expect(result.path).toContainEqual({ x: 3, y: 5 });
+    expect(result.state.character).toEqual({ x: 5, y: 5 });
+    expect(result.state.status).toBe("playing");
+  });
+
+  it("블록이 광선 중간에 걸치면 발사기 쪽 광선은 남는다 (US4-3)", () => {
+    // (2, 4)에 턱이 있어 가로 I가 2~6열의 3줄에 걸친다. 광선은 그 아래 (3, 4)~(3, 6)에만 남는다.
+    const art = [
+      "......E",
+      ".......",
+      ".......",
+      ".......",
+      "..#....",
+      ".......",
+      "S......",
+      "#######",
+    ];
+    const { room, state } = stateFromArt(art, [I, T, X], [COLUMN_3]);
+    const result = applyPlacement(room, 1, state, { slot: 0, rot: FLAT, x: 2 });
+    if (!result.ok) throw new Error(result.reason);
+    expect(blocksToArt(room, result.state.blocks)[3]).toBe("..BBBBB");
+    expect(beamCells(room, result.state)).toEqual(columnBeam(4, 6));
+    // 남은 광선 때문에 캐릭터는 여전히 3열을 넘지 못한다.
+    expect(result.state.character.x).toBeLessThan(3);
+  });
+
+  it("광선은 조각이 떨어지는 것을 막지 않는다", () => {
+    // 2줄을 가로지르는 광선. 조각은 광선을 지나 바닥에 닿는다.
+    const horizontal: Laser = { x: -1, y: 2, dir: "right" };
+    const withLaser = stateFromArt(ROOM, [I, T, X], [horizontal]);
+    const without = stateFromArt(ROOM, [I, T, X]);
+    for (const slot of [0, 1, 2] as const) {
+      for (const rot of [0, 1, 2, 3] as const) {
+        for (let x = 0; x < withLaser.room.width; x++) {
+          const placement: Placement = { slot, rot, x };
+          expect(landing(withLaser.room, withLaser.state, placement), JSON.stringify(placement)).toEqual(
+            landing(without.room, without.state, placement),
+          );
+        }
+      }
+    }
+    expect(hasAnyMove(withLaser.room, withLaser.state)).toBe(true);
+    // 세로 I는 광선을 지나 바닥까지 떨어지고, 걸친 칸 (5, 2)부터 광선이 끊긴다.
+    const result = applyPlacement(withLaser.room, 1, withLaser.state, { slot: 0, rot: UPRIGHT, x: 5 });
+    if (!result.ok) throw new Error(result.reason);
+    expect(beamCells(withLaser.room, result.state)).toEqual([0, 1, 2, 3, 4].map((x) => ({ x, y: 2 })));
+  });
+
+  it("광선이 가로막고 있어도 길 막힘으로 실패하지 않는다", () => {
+    const { room, state } = stateFromArt(ROOM, [I, T, X], [COLUMN_3]);
+    // 광선과 상관없는 자리(0열)에 세로 I를 놓는다. 캐릭터는 여전히 광선 앞에 있다.
+    const result = applyPlacement(room, 1, state, { slot: 0, rot: UPRIGHT, x: 0 });
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.state.status).toBe("playing");
+    expect(failureAfter(room, 1, state, { slot: 0, rot: UPRIGHT, x: 0 })).toBeNull();
+  });
+
+  it("광선을 지나가야만 탈출하는 기록은 not-escaped이고, 레이저가 없는 같은 방에서는 escaped다", () => {
+    // 출구가 바닥 줄의 오른쪽 끝에 있다. (2, 6)의 턱은 한 칸 높이라 캐릭터가 넘는다.
+    // 그래서 레이저가 없으면 시작하자마자 탈출하는 방이고, 4열에 광선이 있으면 턱 위에서 멈춘다.
+    const art = [
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      "S.#...E",
+      "#######",
+    ];
+    const plain = roomFromArt(art).room;
+    const laser = roomFromArt(art, [{ x: 4, y: 7, dir: "up" }]).room;
+    expect(createRun(plain, 1).status).toBe("escaped");
+    const run = createRun(laser, 1);
+    expect(run.status).toBe("playing");
+    expect(run.character).toEqual({ x: 2, y: 5 });
+
+    // 광선과 상관없는 0열에 조각을 놓는 기록: 광선이 그대로라 탈출하지 못한다.
+    const seed = 1;
+    const far: Placement[] = [];
+    for (const rot of [0, 1, 2, 3] as const) {
+      const candidate: Placement = { slot: 0, rot, x: 0 };
+      const result = applyPlacement(laser, seed, run, candidate);
+      if (result.ok && result.state.status === "playing") {
+        far.push(candidate);
+        break;
+      }
+    }
+    expect(far).toHaveLength(1);
+    expect(replay(laser, seed, far).status).toBe("not-escaped");
   });
 });
 

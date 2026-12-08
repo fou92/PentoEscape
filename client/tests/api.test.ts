@@ -60,6 +60,9 @@ describe("판 발급", () => {
       { playerId: PLAYER, run: { ...run, room: { ...FIXTURE_ROOM, rows: FIXTURE_ROOM.rows.slice(1) } } },
       { playerId: PLAYER, run: { ...run, room: { ...FIXTURE_ROOM, exit: { x: 99, y: 0 } } } },
       { playerId: PLAYER, run: { ...run, room: { ...FIXTURE_ROOM, lasers: [{ x: 0, y: 0, dir: "north" }] } } },
+      // 발사기가 방에서 한 칸보다 멀리 떨어져 있다.
+      { playerId: PLAYER, run: { ...run, room: { ...FIXTURE_ROOM, lasers: [{ x: -2, y: 0, dir: "right" }] } } },
+      { playerId: PLAYER, run: { ...run, room: { ...FIXTURE_ROOM, lasers: [{ x: 0, y: 99, dir: "up" }] } } },
     ];
     for (const body of broken) {
       const { fetcher } = fakeFetch(201, body);
@@ -71,6 +74,17 @@ describe("판 발급", () => {
 describe("발급된 판의 모양 확인", () => {
   it("올바른 판은 그대로 돌려준다", () => {
     expect(parseIssuedRun(run)).toEqual(run);
+  });
+
+  it("레이저가 있는 판도 그대로 돌려준다. 발사기는 방 안이나 방 바로 바깥에 있다 (US4)", () => {
+    const lasers = [
+      { x: -1, y: 2, dir: "right" },
+      { x: FIXTURE_ROOM.width, y: 3, dir: "left" },
+      { x: 4, y: FIXTURE_ROOM.height, dir: "up" },
+      { x: 0, y: 0, dir: "down" },
+    ];
+    const laserRun = { ...run, room: { ...FIXTURE_ROOM, lasers } };
+    expect(parseIssuedRun(laserRun)).toEqual(laserRun);
   });
 
   it("모르는 필드는 버린다", () => {

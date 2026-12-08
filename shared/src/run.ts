@@ -4,6 +4,7 @@
 import { pieceAt } from "./bag.ts";
 import { exitConnected, moveCharacter } from "./character.ts";
 import { cellIndex, emptyBlocks } from "./grid.ts";
+import { beamMask } from "./laser.ts";
 import { distinctRotations, orientation } from "./pieces.ts";
 import { dropPiece, isValidSlotAndRot } from "./placement.ts";
 import type { Cell, FailReason, Placement, Room, RunState } from "./types.ts";
@@ -12,8 +13,12 @@ import type { Cell, FailReason, Placement, Room, RunState } from "./types.ts";
  * 규칙 버전. 같은 방, 시드, 놓기 기록의 탈출 여부나 조각 수가 달라질 수 있는 변경을 하면 올린다.
  * 서버는 이 버전으로 확인한 방만 발급하고, 화면은 버전이 다른 판을 시작하지 않는다.
  * 탈출 판정을 바꾸지 않는 변경(탈출할 수 없게 된 판을 더 일찍 실패로 끝내는 길 막힘 판정)은 올리지 않는다.
+ *
+ * 1: 처음 규칙.
+ * 2: 레이저(User Story 4). 레이저가 없는 방의 결과는 1과 같지만, 레이저를 모르는 화면이 레이저 방을
+ *    받으면 광선을 지나가 버리므로 버전을 올려 그런 화면이 판을 시작하지 못하게 한다.
  */
-export const RULES_VERSION = 1;
+export const RULES_VERSION = 2;
 
 export type ApplyResult =
   | { ok: true; state: RunState; path: Cell[] }
@@ -22,11 +27,6 @@ export type ApplyResult =
 export type ReplayResult =
   | { status: "escaped"; pieceCount: number }
   | { status: "not-escaped"; at: number; reason: string };
-
-// 광선이 지나는 칸. 레이저는 User Story 4에서 넣으므로 지금은 광선이 없다.
-function beamMask(room: Room): boolean[] {
-  return new Array<boolean>(room.width * room.height).fill(false);
-}
 
 /** 손패의 조각 중 어느 하나라도 놓을 수 있는 자리가 있는가. */
 export function hasAnyMove(room: Room, state: RunState): boolean {
@@ -43,7 +43,8 @@ export function hasAnyMove(room: Room, state: RunState): boolean {
 
 // 캐릭터를 한 번 움직이고 탈출·실패를 판정한다. 판을 시작할 때와 조각이 고정된 뒤에 부른다.
 function settle(room: Room, state: RunState): { state: RunState; path: Cell[] } {
-  const move = moveCharacter(room, state.blocks, beamMask(room), state.character);
+  // 광선은 조각이 고정될 때마다 지금의 블록으로 다시 구한다. 블록에 막힌 뒤쪽 광선은 없다.
+  const move = moveCharacter(room, state.blocks, beamMask(room, state.blocks), state.character);
   const moved: RunState = { ...state, character: move.position };
   if (move.escaped) {
     return { state: { ...moved, status: "escaped" }, path: move.path };

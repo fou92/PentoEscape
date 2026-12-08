@@ -207,16 +207,16 @@ FR-007, FR-009를 먼저 고쳤다.
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T065 [P] [US4] `shared/tests/laser.test.ts`: 광선은 발사기에서 방향대로 처음 만나는 빈칸부터 벽이나 블록 앞까지다, 가로와 세로 방향 모두 된다, 방 바깥(`x = -1`, `x = width`, `y = height`)의 발사기도 된다, 광선 위에 블록이 놓이면 그 뒤쪽 칸은 광선이 아니다(US4-3)
-- [ ] T066 [P] [US4] `shared/tests/character.test.ts`에 레이저 경우를 더한다: 광선 칸으로는 걷지 못한다(US4-2), 머리 위나 올라설 칸에 광선이 있으면 오르지 못한다, 떨어지는 길에 광선이 있으면 그 방향으로 가지 않는다(US4-5), 광선을 블록으로 막으면 지나간다(US4-4), 광선은 조각이 떨어지는 것을 막지 않는다
+- [X] T065 [P] [US4] `shared/tests/laser.test.ts`: 광선은 발사기에서 방향대로 처음 만나는 빈칸부터 벽이나 블록 앞까지다, 가로와 세로 방향 모두 된다, 방 바깥(`x = -1`, `x = width`, `y = height`)의 발사기도 된다, 광선 위에 블록이 놓이면 그 뒤쪽 칸은 광선이 아니다(US4-3)
+- [X] T066 [P] [US4] `shared/tests/character.test.ts`에 레이저 경우를 더한다: 광선 칸으로는 걷지 못한다(US4-2), 머리 위나 올라설 칸에 광선이 있으면 오르지 못한다, 떨어지는 길에 광선이 있으면 그 방향으로 가지 않는다(US4-5), 광선을 블록으로 막으면 지나간다(US4-4), 광선은 조각이 떨어지는 것을 막지 않는다
 
 ### Implementation for User Story 4
 
-- [ ] T067 [US4] `shared/src/laser.ts`에 `beamCells(room, state)`를 구현한다
-- [ ] T068 [US4] `shared/src/character.ts`와 `shared/src/run.ts`에 레이저를 반영한다. 조각이 고정될 때마다 광선을 다시 계산하고, 캐릭터는 광선 칸을 지나갈 수 없는 칸으로 본다. `RULES_VERSION`을 2로 올린다
-- [ ] T069 [US4] `shared/src/generator.ts`에 레이저 옵션을 더한다. 방의 30%에 발사기 하나를 벽이나 방 바깥 경계에 둔다. 시작 칸은 광선이 지나지 않아야 한다. `shared/tests/generator.test.ts`에 이 조건의 테스트를 더한다. `server/scripts/generateRooms.ts`가 `has_laser`를 채우게 한다
-- [ ] T070 [US4] `client/src/components/Board.tsx`에 발사기와 광선이 지나는 칸을 그린다. 블록에 막혀 짧아지면 바로 바뀐다(US4-1, FR-024). 미리보기 단계에서는 광선을 바꾸지 않는다
-- [ ] T071 [US4] 새 규칙 버전의 방 풀을 만들어 로컬에 넣고 확인한다(`rooms:generate -- 1000` → `rooms:load:local` → `rooms:verify:local`). 레이저 방의 수와 풀이를 찾은 비율을 `docs/devlog.md`에 적는다(FR-025)
+- [X] T067 [US4] `shared/src/laser.ts`에 `beamCells(room, state)`를 구현한다. 화면이 광선을 그릴 때 쓰는 `laserBeam(room, blocks, laser)`와 캐릭터 이동에 넘기는 `beamMask(room, blocks)`도 여기에 둔다
+- [X] T068 [US4] `shared/src/character.ts`와 `shared/src/run.ts`에 레이저를 반영한다. 조각이 고정될 때마다 광선을 다시 계산하고, 캐릭터는 광선 칸을 지나갈 수 없는 칸으로 본다. `RULES_VERSION`을 2로 올린다
+- [X] T069 [US4] `shared/src/generator.ts`에 레이저 옵션을 더한다. 방의 30%에 발사기 하나를 벽이나 방 바깥 경계에 둔다. 두는 자리의 조건은 [data-model.md](./data-model.md)의 "생성기가 레이저를 두는 자리"를 따른다. 시작 칸은 광선이 지나지 않아야 한다. `shared/tests/generator.test.ts`에 이 조건의 테스트를 더한다. `server/scripts/generateRooms.ts`가 `has_laser`를 채우게 한다
+- [X] T070 [US4] `client/src/components/Board.tsx`에 발사기와 광선이 지나는 칸을 그린다. 블록에 막혀 짧아지면 바로 바뀐다(US4-1, FR-024). 미리보기 단계에서는 광선을 바꾸지 않는다. 광선이 남아 있는 동안 `client/src/components/Game.tsx`의 안내 한 줄에 광선의 뜻을 알린다. `client/src/parse.ts`는 발사기가 방 안이나 방 바로 바깥에 있는지 확인한다
+- [X] T071 [US4] 새 규칙 버전의 방 풀을 만들어 로컬에 넣고 확인한다(`rooms:generate -- 1000` → `rooms:load:local` → `rooms:verify:local`). 레이저 방의 수와 풀이를 찾은 비율을 `docs/devlog.md`에 적는다(FR-025)
 - [ ] T072 [US4] 배포한다. 순서는 `rooms:load:remote` → `rooms:verify:remote` → `npm run deploy`다(순서가 바뀌면 새 버전의 방이 없어 `503 NO_ROOM`이 난다). 배포 주소에서 User Story 4의 인수 시나리오 1~5와 [quickstart.md](./quickstart.md)의 V14, 레이저 판의 결과 저장을 확인하고 `docs/devlog.md`에 적는다
 
 **Checkpoint**: 레이저가 있는 판이 발급되고, 규칙대로 동작하며, 결과가 저장된다.

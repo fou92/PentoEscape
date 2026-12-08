@@ -12,6 +12,7 @@
   --accent: #ffd166;
   --exit: #5fe3a1;
   --warn: #ff7b72;
+  --laser: #ff3d6e;
   color-scheme: dark;
 }
 
@@ -263,6 +264,46 @@ button:focus-visible {
   fill: #2a0705;
   font-size: 0.46px;
   font-weight: 800;
+}
+
+/* 레이저: 광선이 지나는 칸, 가운데의 선, 발사구 */
+.laser-beam {
+  pointer-events: none;
+}
+
+.laser-cell {
+  fill: var(--laser);
+  fill-opacity: 0.1;
+}
+
+.laser-glow {
+  stroke: var(--laser);
+  stroke-opacity: 0.35;
+  stroke-width: 0.3;
+}
+
+.laser-core {
+  stroke: #ffd9e2;
+  stroke-width: 0.07;
+  animation: laser-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes laser-pulse {
+  50% {
+    stroke-opacity: 0.55;
+  }
+}
+
+.laser-nozzle {
+  fill: var(--laser);
+  stroke: #5c0b1f;
+  stroke-width: 0.05;
+  pointer-events: none;
+}
+
+.laser-nozzle-off {
+  fill: var(--wall);
+  stroke: var(--panel-border);
 }
 
 .character {
@@ -661,5 +702,9 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .character {
     transition: none;
+  }
+
+  .laser-core {
+    animation: none;
   }
 }

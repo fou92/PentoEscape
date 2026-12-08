@@ -33,11 +33,12 @@ function parseCell(value: unknown, width: number, height: number): Cell | null {
   return { x, y };
 }
 
-function parseLaser(value: unknown): Laser | null {
+// 발사기는 방 안이거나 방 바로 바깥(한 칸)에 있다.
+function parseLaser(value: unknown, width: number, height: number): Laser | null {
   if (!isRecord(value)) return null;
   const { x, y, dir } = value;
-  if (typeof x !== "number" || !Number.isInteger(x)) return null;
-  if (typeof y !== "number" || !Number.isInteger(y)) return null;
+  if (typeof x !== "number" || !Number.isInteger(x) || x < -1 || x > width) return null;
+  if (typeof y !== "number" || !Number.isInteger(y) || y < -1 || y > height) return null;
   if (dir !== "left" && dir !== "right" && dir !== "up" && dir !== "down") return null;
   return { x, y, dir };
 }
@@ -55,7 +56,7 @@ function parseRoom(value: unknown): Room | null {
   if (!Array.isArray(lasers)) return null;
   const parsedLasers: Laser[] = [];
   for (const item of lasers) {
-    const laser = parseLaser(item);
+    const laser = parseLaser(item, width, height);
     if (!laser) return null;
     parsedLasers.push(laser);
   }

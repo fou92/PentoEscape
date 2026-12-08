@@ -2,7 +2,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { RULES_VERSION } from "../../shared/src/run.ts";
 import { handle, MAX_BODY_BYTES } from "../src/handler.ts";
 import { kstDayStart } from "../src/stats.ts";
-import { applySchema, clearTables, createTestEnv, insertRooms, makeTestRooms } from "./helpers/testEnv.ts";
+import {
+  applySchema,
+  clearTables,
+  createTestEnv,
+  insertRooms,
+  makeLaserTestRoom,
+  makeTestRooms,
+} from "./helpers/testEnv.ts";
 import type { TestRoom } from "./helpers/testEnv.ts";
 
 // 서버의 handle()에 Request를 직접 넘겨 확인한다. DB는 로컬 D1(메모리)이고 실제 스키마 파일을 적용한다.
@@ -314,6 +321,47 @@ describe("POST /api/runs/:runId/result — 탈출 결과 제출", () => {
     expect(reply.status).toBe(400);
     expect(reply.body.error.code).toBe("INVALID_BODY");
     expect((await stats(issued.body.playerId)).body).toEqual(ZERO_STATS);
+  });
+});
+
+describe("레이저가 있는 판 (User Story 4)", () => {
+  const laserRoom = makeLaserTestRoom();
+
+  // 풀에 레이저 방 하나만 둔다. 발급되는 방은 언제나 이 방이다.
+  beforeEach(async () => {
+    await env.DB.prepare("DELETE FROM rooms").run();
+    await insertRooms(env.DB, [laserRoom]);
+  });
+
+  it("발급된 방에 레이저가 들어 있고, DB의 has_laser는 1이다", async () => {
+    const { status, body } = await issue();
+    expect(status).toBe(201);
+    expect(body.run.room.lasers).toEqual(laserRoom.room.lasers);
+    expect(body.run.room.lasers).toHaveLength(1);
+    const row = await env.DB.prepare("SELECT has_laser FROM rooms WHERE seed = ?").bind(laserRoom.seed).first();
+    expect(row).toEqual({ has_laser: 1 });
+  });
+
+  it("풀이를 제출하면 다른 판과 똑같이 저장된다", async () => {
+    const issued = await issue();
+    const { playerId, run } = issued.body;
+    const saved = await submit(run.id, { playerId, placements: laserRoom.solution });
+    expect(saved.status).toBe(200);
+    expect(saved.body.pieceCount).toBe(laserRoom.solution.length);
+    expect(saved.body.stats).toEqual({
+      escapedTotal: 1,
+      escapedToday: 1,
+      bestPieceCount: laserRoom.solution.length,
+    });
+  });
+
+  it("광선을 지나가야만 탈출하는 기록은 422 NOT_ESCAPED다 (서버도 레이저 규칙으로 확인한다)", async () => {
+    const issued = await issue();
+    const { playerId, run } = issued.body;
+    const cheated = await submit(run.id, { playerId, placements: laserRoom.solutionWithoutLaser });
+    expect(cheated.status).toBe(422);
+    expect(cheated.body.error.code).toBe("NOT_ESCAPED");
+    expect((await stats(playerId)).body).toEqual(ZERO_STATS);
   });
 });
 
